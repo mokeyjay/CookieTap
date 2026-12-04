@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'vitest'
+import {
+  compileMatch,
+  cookieAttributes,
+  coversCookie,
+  evaluate,
+  inferOrigins,
+  validatePolicy,
+} from './engine'
+import { compileJSONPath } from './jsonpath'
+import { hashSecret, httpAddress, newSecret, serverAddress } from './storage'
+import type { Cookie, JsonValue, Policy } from './types'
+
+const policy: Policy = {
+  id: 'p1',
+  name: '测试策略',
+  enabled: true,
+  domain: { mode: 'suffix', pattern: '.example.com' },
+  allowedOrigins: ['*://*.example.com/*'],
+  createdAt: 0,
+  updatedAt: 0,
+}
+const cookie: Cookie = {
+  name: 'session',
+  domain: 'oa.example.com',
+  path: '/app',
+  value: 'secret',
+  secure: true,
+}
+describe('匹配与域名授权', () => {
+  it('保留 Cookie 属性，JSONPath 大小仍按原始 Cookie 的 UTF-8 字节计算', () => {
+    const original = {
+      ...cookie,
+      value: '{"token":"中文"}',
+      httpOnly: true,
+      expirationDate: 2000000000,
+      sameSite: 'strict' as const,
+      hostOnly: true,
+      session: false,
+    }
+    const attributes = cookieAttributes(original)
+    expect(attributes).toMatchObject({
+      expirationDate: 2000000000,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      session: false,
+      hostOnly: true,
+      size: new TextEncoder().encode(original.name + original.value).length,
+    })
+    const results = evaluate(
+      [{ ...policy, jsonExtract: { decode: 'none', jsonPath: '$.token' } }],
+      [original],
+      policy.allowedOrigins,
+    )
+    expect(results[0]).toMatchObject({ ...attributes, value: '中文', path: '/app' })
+    expect(cookieAttributes(cookie)).toMatchObject({ expirationDate: null, session: true })
+  })
+  it.each(['exact', 'prefix', 'suffix', 'contains', 'regex'] as const)(
+    '%s 在域名、路径、名称字段均可使用',
+    (mode) => {
+      const pattern =
+        mode === 'exact'
+          ? 'session'
+          : mode === 'prefix'
+            ? 'sess'
+            : mode === 'suffix'
+              ? 'sion'
+              : mode === 'contains'
+                ? 'essi'
+                : '^s.*n$'
+      expect(compileMatch({ mode, pattern })('session')).toBe(true)
+      expect(compileMatch({ mode, pattern })('other')).toBe(false)
+      expect(
+        evaluate([{ ...policy, cookieName: { mode, pattern } }], [cookie], policy.allowedOrigins),
+      ).toHaveLength(1)
+    },
+  )
+  it('域名忽略大小写，路径和 Cookie 名称默认区分大小写', () => {
+    expect(compileMatch({ mode: 'exact', pattern: 'OA.EXAMPLE.COM' }, true)(cookie.domain)).toBe(
+      true,
+    )
+    expect(compileMatch({ mode: 'exact', pattern: 'SESSION' })(cookie.name)).toBe(false)
+    expect(compileMatch({ mode: 'exact', pattern: '/APP' })(cookie.path)).toBe(false)
+    expect(
+      compileMatch({ mode: 'exact', pattern: '/APP', caseSensitive: false })(cookie.path),
+    ).toBe(true)
+    expect(
+      compileMatch({ mode: 'exact', pattern: 'SESSION', caseSensitive: false })(cookie.name),
+    ).toBe(true)
+  })
+  it('字段条件为 AND，范围之外或未授权不读取', () => {
+    expect(
+      evaluate(
+        [{ ...policy, path: { mode: 'exact', pattern: '/other' } }],
+        [cookie],
+        policy.allowedOrigins,
+      ),
+    ).toEqual([])
+    expect(evaluate([policy], [cookie], [])).toEqual([])
+    expect(
+      evaluate([policy], [{ ...cookie, domain: 'evil-example.com' }], policy.allowedOrigins),
+    ).toEqual([])
+    expect(coversCookie('http://*.example.com/*', cookie)).toBe(false)
+  })
+  it('完整域名可推导授权范围，关键字或正则不推导为全网站权限', () => {
+    expect(inferOrigins(policy.domain)).toEqual(policy.allowedOrigins)
+    expect(inferOrigins({ mode: 'exact', pattern: 'EXAMPLE.COM' })).toEqual(['*://example.com/*'])
+    expect(inferOrigins({ mode: 'suffix', pattern: 'example.com' })).toEqual(policy.allowedOrigins)
+    expect(inferOrigins({ mode: 'contains', pattern: 'example.com' })).toEqual(
+      policy.allowedOrigins,
+    )
+    expect(inferOrigins({ mode: 'prefix', pattern: 'api.example.com' })).toEqual([
+      '*://api.example.com/*',
+    ])
+    expect(inferOrigins({ mode: 'suffix', pattern: '127.0.0.1' })).toEqual(['*://127.0.0.1/*'])
+    for (const rule of [
+      { mode: 'contains', pattern: 'example' },
+      { mode: 'prefix', pattern: 'api.' },
+      { mode: 'regex', pattern: '^.*example\\.com$' },
+    ] as const)
+      expect(inferOrigins(rule)).toEqual([])
+    expect(() => validatePolicy({ ...policy, allowedOrigins: [] })).toThrow()
+  })
+  it('RE2 对恶意嵌套量词保持可用，不执行 JS', () => {
+    expect(compileMatch({ mode: 'regex', pattern: '^(a+)+$' })('a'.repeat(10000) + '!')).toBe(false)
+    expect(() => compileMatch({ mode: 'regex', pattern: '(' })).toThrow()
+  })
+})
+describe('安全 JSONPath', () => {
+  const document: JsonValue = {
+    data: {
+      'access.token': 'abc',
+      array: [
+        { key: 'a', value: 1 },
+        { key: 'b', value: 2 },
+      ],
+    },
+    items: [{ price: 5, active: true }, { price: 15 }, { price: 8, active: false }],
+  }
+  it('支持点、引号、索引、负索引、联合选择、通配、递归与切片', () => {
+    expect(compileJSONPath("$.data['access.token']")(document)).toEqual(['abc'])
+    expect(compileJSONPath('$.items[-1].price')(document)).toEqual([8])
+    expect(compileJSONPath('$.items[0,2].price')(document)).toEqual([5, 8])
+    expect(compileJSONPath('$.items[0:2].price')(document)).toEqual([5, 15])
+    expect(compileJSONPath('$.items[::-1].price')(document)).toEqual([8, 15, 5])
+    expect(compileJSONPath('$..price')(document)).toEqual([5, 15, 8])
+    expect(compileJSONPath('$.data.array[*].key')(document)).toEqual(['a', 'b'])
+  })
+  it('安全解析比较、逻辑及存在性筛选', () => {
+    expect(compileJSONPath('$.items[?(@.price < 10 && @.active == true)].price')(document)).toEqual(
+      [5],
+    )
+    expect(compileJSONPath('$.items[?@.active].price')(document)).toEqual([5, 8])
+    expect(compileJSONPath('$.items[?(@.price == 5 || @.price == 15)].price')(document)).toEqual([
+      5, 15,
+    ])
+    expect(compileJSONPath('$.items[?(@.price == 5)||(@.price == 15)].price')(document)).toEqual([
+      5, 15,
+    ])
+    expect(compileJSONPath('$.items[::].price')(document)).toEqual([5, 15, 8])
+  })
+  it('数组节点为一个值，通配节点为多个值', () => {
+    expect(compileJSONPath('$.data.array')(document)).toEqual([
+      [
+        { key: 'a', value: 1 },
+        { key: 'b', value: 2 },
+      ],
+    ])
+    expect(compileJSONPath('$.data.array[*]')(document)).toHaveLength(2)
+  })
+  it.each([
+    '$.items[?(@.price+1)]',
+    '$.items[?alert(1)]',
+    '$.items[(function(){})()]',
+    '$.items[0:2:0]',
+    '$.x[',
+    '$.items[?@.constructor()]',
+  ])('拒绝脚本和不支持语法：%s', (path) => {
+    expect(() => compileJSONPath(path)).toThrow()
+  })
+  it('不读取原型链', () => {
+    expect(compileJSONPath('$.constructor')({})).toEqual([])
+  })
+})
+describe('读取结果结构', () => {
+  it('原始 Cookie 看起来像 JSON 也保持字符串', () => {
+    const value = '[{"key":"a","value":1}]'
+    expect(evaluate([policy], [{ ...cookie, value }], policy.allowedOrigins)[0].value).toBe(value)
+  })
+  it('提取数组不拆散，多个节点不覆盖同名 Cookie', () => {
+    const p = { ...policy, jsonExtract: { decode: 'none' as const, jsonPath: '$.tokens' } }
+    const input = { ...cookie, value: '{"tokens":[{"key":"a","value":1}]}' }
+    expect(evaluate([p], [input], policy.allowedOrigins)).toMatchObject([
+      { value: [{ key: 'a', value: 1 }] },
+    ])
+    expect(
+      evaluate(
+        [{ ...p, jsonExtract: { decode: 'none', jsonPath: '$.tokens[*]' } }],
+        [input, input],
+        policy.allowedOrigins,
+      ),
+    ).toHaveLength(2)
+  })
+  it.each([null, false, 0, '', [], {}])('有效空值保留：%j', (value) => {
+    const p = { ...policy, jsonExtract: { decode: 'none' as const, jsonPath: '$' } }
+    expect(
+      evaluate([p], [{ ...cookie, value: JSON.stringify(value) }], policy.allowedOrigins),
+    ).toMatchObject([{ value }])
+  })
+  it('解码失败或路径不匹配跳过，URL 与 Base64 正确解码', () => {
+    const p = { ...policy, jsonExtract: { jsonPath: '$.token' } }
+    expect(evaluate([p], [{ ...cookie, value: '%invalid' }], policy.allowedOrigins)).toEqual([])
+    expect(
+      evaluate(
+        [p],
+        [{ ...cookie, value: encodeURIComponent('{"token":"你好"}') }],
+        policy.allowedOrigins,
+      )[0].value,
+    ).toBe('你好')
+    expect(
+      evaluate(
+        [{ ...policy, jsonExtract: { decode: 'base64', jsonPath: '$.token' } }],
+        [{ ...cookie, value: btoa('{"token":"abc"}') }],
+        policy.allowedOrigins,
+      )[0].value,
+    ).toBe('abc')
+  })
+})
+describe('凭证与地址', () => {
+  it('生成 256 位随机 Key 及稳定 SHA-256', async () => {
+    const a = newSecret(),
+      b = newSecret()
+    expect(a).toMatch(/^ct_[A-Za-z0-9_-]{43}$/)
+    expect(a).not.toBe(b)
+    expect(await hashSecret(a)).toMatch(/^[a-f0-9]{64}$/)
+    expect(await hashSecret(a)).toBe(await hashSecret(a))
+  })
+  it('仅回环地址允许明文，拒绝用户信息和 URL 中的凭证', () => {
+    expect(serverAddress('http://127.0.0.1:8787')).toBe('ws://127.0.0.1:8787/ws/client')
+    expect(httpAddress('wss://tap.example.com/ws/client')).toBe('https://tap.example.com')
+    for (const input of [
+      'ws://192.168.1.1:8787',
+      'http://localhost.evil',
+      'wss://user:pass@example.com',
+      'wss://example.com?token=secret',
+    ])
+      expect(() => serverAddress(input)).toThrow()
+  })
+})

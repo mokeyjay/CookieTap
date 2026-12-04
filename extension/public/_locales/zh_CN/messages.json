@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "CookieTap" },
+  "extensionDescription": {
+    "message": "按本地策略为开发者与 AI Agent 实时提供浏览器 Cookie，不缓存、不自动同步。"
+  }
+}

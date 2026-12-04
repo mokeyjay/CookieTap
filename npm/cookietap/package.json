@@ -1,0 +1,26 @@
+{
+  "name": "cookietap",
+  "version": "0.1.0",
+  "author": "mokeyjay",
+  "license": "MIT",
+  "private": true,
+  "description": "CookieTap local MCP server and browser relay",
+  "type": "module",
+  "bin": {
+    "cookietap-mcp": "bin/cookietap-mcp.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin",
+    "native",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mokeyjay/CookieTap.git"
+  }
+}

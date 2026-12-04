@@ -1,0 +1,209 @@
+package localrelay
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/mokeyjay/CookieTap/internal/gateway"
+)
+
+const testKey = "ct_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+
+func fixture(t *testing.T) (*Server, *httptest.Server) {
+	t.Helper()
+	s, err := NewServer(Config{StateDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewUnstartedServer(s)
+	s.control.Address = ts.Listener.Addr().String()
+	ts.Start()
+	t.Cleanup(func() { s.Close(); ts.Close() })
+	return s, ts
+}
+
+func frame(t *testing.T, conn *websocket.Conn, input any) map[string]any {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if input != nil {
+		data, _ := json.Marshal(input)
+		if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, data, err := conn.Read(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output map[string]any
+	if err := json.Unmarshal(data, &output); err != nil {
+		t.Fatal(err)
+	}
+	return output
+}
+
+func dial(t *testing.T, ts *httptest.Server) *websocket.Conn {
+	t.Helper()
+	conn, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(ts.URL, "http")+"/ws/client", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.CloseNow() })
+	return conn
+}
+
+func TestMutualKeyAuthenticationAndReplay(t *testing.T) {
+	s, ts := fixture(t)
+	s.leases["client"] = lease{ID: "client", Key: testKey, expires: time.Now().Add(time.Minute)}
+	hello := gateway.Message{Type: "auth.local", BrowserID: "browser-a", KeyHashes: []string{gateway.Hash(testKey)}}
+	conn := dial(t, ts)
+	challenge := frame(t, conn, hello)
+	nonce, _ := challenge["nonce"].(string)
+	hash := gateway.Hash(testKey)
+	if challenge["type"] != "auth.challenge" || challenge["proof"] != Proof(testKey, "server", nonce, hash, hello.BrowserID) {
+		t.Fatal("中继必须先证明持有同一访问密钥", challenge)
+	}
+	proof := Proof(testKey, "browser", nonce, hash, hello.BrowserID)
+	if reply := frame(t, conn, map[string]string{"type": "auth.proof", "proof": proof}); reply["type"] != "auth.ok" {
+		t.Fatal(reply)
+	}
+	for _, malicious := range []string{proof, Proof(testKey, "server", nonce, hash, hello.BrowserID)} {
+		other := dial(t, ts)
+		fresh := frame(t, other, hello)
+		if fresh["nonce"] == nonce {
+			t.Fatal("每个握手必须生成新随机数")
+		}
+		if reply := frame(t, other, map[string]string{"type": "auth.proof", "proof": malicious}); reply["type"] != "auth.err" {
+			t.Fatal("必须拒绝旧证明与反射证明", reply)
+		}
+	}
+}
+
+func TestNoMatchingKeyAndExpiredLeaseDenied(t *testing.T) {
+	for _, expired := range []bool{false, true} {
+		s, ts := fixture(t)
+		if expired {
+			s.leases["expired"] = lease{Key: testKey, expires: time.Now().Add(-time.Second)}
+		}
+		conn := dial(t, ts)
+		reply := frame(t, conn, gateway.Message{Type: "auth.local", BrowserID: "browser-a", KeyHashes: []string{gateway.Hash(testKey)}})
+		if reply["type"] != "auth.err" {
+			t.Fatal("没有有效 MCP 租约时不能连接浏览器", reply)
+		}
+	}
+}
+
+func TestControlEndpointsArePrivate(t *testing.T) {
+	s, _ := fixture(t)
+	for _, test := range []struct{ host, origin, token string }{
+		{"evil.example", "", s.control.Token},
+		{s.control.Address, "https://evil.example", s.control.Token},
+		{s.control.Address, "chrome-extension://test", s.control.Token},
+		{s.control.Address, "", "wrong-token"},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "http://"+test.host+"/local/lease", strings.NewReader(`{"id":"`+randomSecret()+`","key":"`+testKey+`"}`))
+		r.Header.Set("Origin", test.origin)
+		r.Header.Set("Authorization", "Bearer "+test.token)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden && w.Code != http.StatusUnauthorized {
+			t.Fatal("控制端点必须拒绝网页来源、错误 Host 和错误凭证", w.Code)
+		}
+	}
+	if len(s.leases) != 0 {
+		t.Fatal("拒绝请求不得注册访问密钥")
+	}
+	for _, path := range []string{"/healthz", "/local/identity"} {
+		r := httptest.NewRequest(http.MethodGet, "http://"+s.control.Address+path, nil)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if strings.Contains(w.Body.String(), s.control.Token) || strings.Contains(w.Body.String(), testKey) {
+			t.Fatal("公开响应不能包含凭证")
+		}
+	}
+}
+
+func TestSpoofedKeyRegistrationCannotRouteAnotherKey(t *testing.T) {
+	s, ts := fixture(t)
+	s.leases["client"] = lease{Key: testKey, expires: time.Now().Add(time.Minute)}
+	conn := dial(t, ts)
+	hello := gateway.Message{Type: "auth.local", BrowserID: "browser-a", KeyHashes: []string{gateway.Hash(testKey)}}
+	challenge := frame(t, conn, hello)
+	nonce := challenge["nonce"].(string)
+	frame(t, conn, map[string]string{"type": "auth.proof", "proof": Proof(testKey, "browser", nonce, gateway.Hash(testKey), hello.BrowserID)})
+	otherSecret := "ct_" + strings.Repeat("b", 43)
+	key := gateway.Key{ID: "key-b", Hash: gateway.Hash(otherSecret), Policies: []gateway.Policy{{ID: "p1", Name: "测试"}}}
+	key.LocalProof = Proof(testKey, "registration", nonce, key.Hash+":"+key.ID, hello.BrowserID)
+	frame(t, conn, gateway.Message{Type: "keys.register", Keys: []gateway.Key{key}})
+	r, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/status", nil)
+	r.Header.Set("Authorization", "Bearer "+otherSecret)
+	response, err := ts.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatal("持有一个 key 的客户端不得冒充其他 key 的浏览器", response.StatusCode)
+	}
+	key.LocalProof = Proof(otherSecret, "registration", nonce, key.Hash+":"+key.ID, hello.BrowserID)
+	frame(t, conn, gateway.Message{Type: "keys.register", Keys: []gateway.Key{key}})
+	response, err = ts.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatal("正确的每密钥注册证明应通过", response.StatusCode)
+	}
+}
+
+func TestRequestProofIsBoundToTargetKeyAndConnection(t *testing.T) {
+	s, _ := fixture(t)
+	s.leases["client"] = lease{Key: testKey, expires: time.Now().Add(time.Minute)}
+	request := map[string]any{"type": "set.req", "reqId": "set-1", "keyId": "key-a", "input": map[string]string{"value": "测试值"}}
+	wrapped, err := s.wrapRequest(gateway.Hash(testKey), "connection-a", request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := wrapped.(map[string]any)
+	payload := value["payload"].(string)
+	if value["proof"] != RequestProof(testKey, "connection-a", payload) ||
+		value["proof"] == RequestProof(testKey, "connection-b", payload) ||
+		value["proof"] == RequestProof("another-key", "connection-a", payload) {
+		t.Fatal("签名必须限定目标 key、连接和完整请求体")
+	}
+	if _, err := s.wrapRequest(gateway.Hash("another-key"), "connection-a", request); err == nil {
+		t.Fatal("中继不得为未配置的其他 key 签名")
+	}
+}
+
+func TestLeaseRenewalReleaseAndShutdownRace(t *testing.T) {
+	s, ts := fixture(t)
+	client := &Client{http: ts.Client(), id: randomSecret(), key: testKey}
+	if !client.renew(context.Background(), s.control, false) {
+		t.Fatal("租约注册失败")
+	}
+	s.mu.Lock()
+	value := s.leases[client.id]
+	s.mu.Unlock()
+	if value.Key != testKey || !value.expires.After(time.Now()) {
+		t.Fatal("租约未保存有效的密钥和期限")
+	}
+	if !client.renew(context.Background(), s.control, true) {
+		t.Fatal("租约释放失败")
+	}
+	s.mu.Lock()
+	count := len(s.leases)
+	s.closing = true
+	s.mu.Unlock()
+	if count != 0 || client.renew(context.Background(), s.control, false) {
+		t.Fatal("中继退出过程中不能接受新租约")
+	}
+}

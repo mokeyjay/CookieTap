@@ -1,0 +1,6 @@
+# 保持跨平台检出的文本及发行包内容一致，二进制文件不转换换行。
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.zip binary
+*.tgz binary

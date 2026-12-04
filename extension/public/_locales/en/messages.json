@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "CookieTap" },
+  "extensionDescription": {
+    "message": "Provide browser Cookies to developers and AI agents on demand using local policies, without caching or automatic sync."
+  }
+}

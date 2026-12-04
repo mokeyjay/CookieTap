@@ -1,0 +1,23 @@
+services:
+  cookietap:
+    build: .
+    image: cookietap:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      TAP_TOKEN: ${TAP_TOKEN:?请在 .env 中设置 TAP_TOKEN}
+      TAP_LISTEN: 0.0.0.0:8787
+      TAP_AUDIT_DB: /data/audit.db
+      TAP_GRACE_WINDOW: 3s
+      TAP_PULL_TIMEOUT: 5s
+    volumes:
+      - audit:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  audit:
