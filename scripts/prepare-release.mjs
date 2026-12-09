@@ -2,7 +2,12 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { parseVersion } from './release-version.mjs'
 
 const tag = process.env.RELEASE_TAG
-if (!tag?.startsWith('v')) throw new Error('发行标签必须以 v 开头')
+if (!tag) {
+  // PR 与分支推送不改变版本，发行版本仍以 version.json 为准。
+  console.log('未设置 RELEASE_TAG，保持 version.json 现有版本。')
+  process.exit(0)
+}
+if (!tag.startsWith('v')) throw new Error('发行标签必须以 v 开头')
 const release = parseVersion(tag.slice(1))
 const path = new URL('../version.json', import.meta.url)
 const current = JSON.parse(await readFile(path, 'utf8'))

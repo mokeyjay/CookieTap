@@ -50,7 +50,7 @@ npm publish "$release_tarball" --dry-run --access public --registry=https://regi
 
 如果使用下载的 CI 产物，手动将 `release_version` 和 `release_tarball` 设置为该产物的版本与路径。预演中核对包名 `cookie-tap`、版本、`bin` 启动器、`native` 下的六个平台程序、README、LICENSE 和第三方许可。`private` 不得为 `true`；`publishConfig.registry` 应为 npm 官方源。
 
-源码目录 `npm/cookietap` 是模板，不包含完整原生程序。发布时使用经过检查的 `.tgz`，避免从模板目录直接上传。预演不会上传，也不能代替正式发布时的账号权限与双因素校验。首次发布前，将文档中有关“首次发布后可用”的提示改成正式安装说明，再构建最终产物。
+源码目录 `npm/cookietap` 是模板，不包含完整原生程序。发布时使用经过检查的 `.tgz`，避免从模板目录直接上传。预演不会上传，也不能代替正式发布时的账号权限与双因素校验。文档与 README 必须使用正式安装说明，构建最终产物前不要保留“首次发布后可用”一类临时提示。
 
 ## 正式版与预发布版
 

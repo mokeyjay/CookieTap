@@ -50,7 +50,7 @@ npm publish "$release_tarball" --dry-run --access public --registry=https://regi
 
 For downloaded CI artifacts, manually set `release_version` and `release_tarball` to their version and path. Inspect the preview for package name `cookie-tap`, version, launcher under `bin`, all six native platforms, README, LICENSE and third-party notices. `private` must not be `true`; `publishConfig.registry` should point to the public npm registry.
 
-The source directory `npm/cookietap` is a template without the complete native payload. Publish the verified `.tgz` instead of uploading directly from the template. A dry run does not upload or validate the permissions and two-factor challenge required by an actual publish. Before building the final first-release artifact, replace notices about installation becoming available after the first release with normal installation instructions.
+The source directory `npm/cookietap` is a template without the complete native payload. Publish the verified `.tgz` instead of uploading directly from the template. A dry run does not upload or validate the permissions and two-factor challenge required by an actual publish. Documentation and READMEs must use normal installation instructions; before building final artifacts, remove temporary notices such as “available after the first release”.
 
 ## Stable releases and prereleases
 

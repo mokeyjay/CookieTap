@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-npm 包名和运行命令统一为 `cookie-tap`。首次发布完成后，准备 Node.js 22+ 和 npm，然后运行：
+npm 包名和运行命令统一为 `cookie-tap`。准备 Node.js 22+ 和 npm，然后运行：
 
 ```sh
 npm install -g cookie-tap
@@ -18,7 +18,7 @@ cookie-tap --version
 3. 从密钥菜单「复制 MCP 配置」，添加到 Agent 的 MCP 设置中，或手动设置 `command: cookie-tap` 和环境变量 `COOKIETAP_KEY`。
 4. Agent 宿主启动 MCP 后，扩展自动校验相同 key 并连接，无需手动启动服务或填写 `TAP_TOKEN`。
 
-npm 包包含 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，不需要 Go。首次发布前，可按 [MCP 指南](docs/mcp.md)从源码生成并安装本地 `.tgz`。后续使用 `npm update -g cookie-tap` 更新，并关闭旧 MCP、等待中继退出后重新启动 Agent。本地默认端口 17877。HTTP / Docker / 远程场景使用 `./start.sh`，并在扩展切换「HTTP / 远程服务」。
+npm 包包含 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，不需要 Go。也可按 [MCP 指南](docs/mcp.md)从源码生成并安装本地 `.tgz`。后续使用 `npm update -g cookie-tap` 更新，并关闭旧 MCP、等待中继退出后重新启动 Agent。本地默认端口 17877。HTTP / Docker / 远程场景使用 `./start.sh`，并在扩展切换「HTTP / 远程服务」。
 
 ## 文档
 

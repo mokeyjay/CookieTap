@@ -17,9 +17,9 @@ npm install -g cookie-tap
 cookie-tap --version
 ```
 
-registry 安装命令在首次发布后可用；发布前可按 [MCP 指南](https://github.com/mokeyjay/CookieTap/blob/main/docs/mcp.md)构建并安装本地 `.tgz`。
+如需从源码构建扩展与安装包（例如尚未发布的新版本），见 [MCP 指南](https://github.com/mokeyjay/CookieTap/blob/main/docs/mcp.md)。
 
-Registry installation becomes available after the first release. Until then, follow the [MCP guide](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/mcp.md) to build and install a local `.tgz`.
+To build the extension and package from source (for example unreleased versions), see the [MCP guide](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/mcp.md).
 
 浏览器扩展需要另外安装：从 [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases) 下载并解压扩展 ZIP，在 Chrome / Edge 扩展管理页开启开发者模式并加载解压目录。保持「本地 MCP」模式，创建策略并授予网站权限，再创建绑定策略的 key，通过密钥菜单「复制 MCP 配置」或使用下面的示例。
 

@@ -6,14 +6,14 @@ The Agent host launches CookieTap over stdio. The package starts or reuses a sha
 
 ## Install
 
-The npm package is `cookie-tap`, which installs the `cookie-tap` command. Node.js 22+ and npm are required. After the first registry release, install from the public npm registry:
+The npm package is `cookie-tap`, which installs the `cookie-tap` command. Node.js 22+ and npm are required. Install from the public npm registry:
 
 ```sh
 npm install -g cookie-tap
 cookie-tap --version
 ```
 
-Before the first registry release, build and install locally as described below. The package includes macOS, Linux and Windows executables for x64 and arm64, with no postinstall script, runtime download, Go requirement or system service registration. Install the browser extension separately: download and extract its ZIP from a GitHub Release, enable developer mode in Chrome / Edge, then load the extracted directory.
+You can also build and install locally as described below. The package includes macOS, Linux and Windows executables for x64 and arm64, with no postinstall script, runtime download, Go requirement or system service registration. Install the browser extension separately: download and extract its ZIP from a GitHub Release, enable developer mode in Chrome / Edge, then load the extracted directory.
 
 Build the extension and complete package from source:
 

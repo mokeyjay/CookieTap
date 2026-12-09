@@ -6,14 +6,14 @@ CookieTap 的本地 MCP 包由 Agent 宿主自动启动，通过 stdio 提供工
 
 ## 安装
 
-npm 包名为 `cookie-tap`，安装后提供 `cookie-tap` 命令。需要 Node.js 22+ 和 npm。首次发布完成后，从 npm 官方 registry 安装：
+npm 包名为 `cookie-tap`，安装后提供 `cookie-tap` 命令。需要 Node.js 22+ 和 npm，从 npm 官方 registry 安装：
 
 ```sh
 npm install -g cookie-tap
 cookie-tap --version
 ```
 
-首次发布前，请使用下方的源码构建与本地安装方式。包内提供 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，无 postinstall、运行时下载、Go 依赖或开机服务注册。浏览器扩展需要单独安装：从 GitHub Release 下载并解压扩展 ZIP，然后在 Chrome / Edge 扩展管理页开启开发者模式，加载解压后的目录。
+需要自行构建时，也可使用下方的源码与本地安装方式。包内提供 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，无 postinstall、运行时下载、Go 依赖或开机服务注册。浏览器扩展需要单独安装：从 GitHub Release 下载并解压扩展 ZIP，然后在 Chrome / Edge 扩展管理页开启开发者模式，加载解压后的目录。
 
 从源码生成扩展和完整安装包：
 

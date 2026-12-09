@@ -6,7 +6,7 @@ A real-time Cookie gateway for developers and AI agents. A local MCP package sta
 
 ## Quick start
 
-The npm package and command are both `cookie-tap`. After the first registry release, install Node.js 22+ and npm, then run:
+The npm package and command are both `cookie-tap`. Install Node.js 22+ and npm, then run:
 
 ```sh
 npm install -g cookie-tap
@@ -18,7 +18,7 @@ cookie-tap --version
 3. Choose **Copy MCP configuration** from the key menu and add it to your Agent, or set `command: cookie-tap` with the `COOKIETAP_KEY` environment variable manually.
 4. The Agent host starts MCP, and the extension automatically authenticates with the matching key. No manual server startup or `TAP_TOKEN` is needed.
 
-The package includes macOS, Linux and Windows executables for x64 and arm64, with no Go requirement. Before the first registry release, follow the [MCP guide](docs/en/mcp.md) to build and install a local `.tgz`. Update with `npm update -g cookie-tap`, then close old MCP processes, wait for the relay to exit and restart the Agent. The local port defaults to 17877. For HTTP, Docker or remote use, run `./start.sh` and select **HTTP / remote service** in the extension.
+The package includes macOS, Linux and Windows executables for x64 and arm64, with no Go requirement. You can also follow the [MCP guide](docs/en/mcp.md) to build and install a local `.tgz` from source. Update with `npm update -g cookie-tap`, then close old MCP processes, wait for the relay to exit and restart the Agent. The local port defaults to 17877. For HTTP, Docker or remote use, run `./start.sh` and select **HTTP / remote service** in the extension.
 
 ## Documentation
 
