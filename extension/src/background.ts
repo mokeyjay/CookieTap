@@ -446,6 +446,9 @@ async function setCookie(
     const granted = await chrome.permissions.getAll()
     const { details } = prepareCookieWrite(policy, message.input, granted.origins ?? [])
     if (before !== epoch || ws !== socket) throw new CookieWriteError('BROWSER_CHANGED')
+    // 异步权限查询期间密钥可能到期，写入前必须复核状态。
+    if (!key.enabled || (key.expiresAt && key.expiresAt <= Date.now()))
+      throw new CookieWriteError('INVALID_KEY')
     const cookie = await chrome.cookies.set(details)
     if (!cookie) throw new CookieWriteError('SET_FAILED')
     reply({ cookie: { ...cookie, ...cookieAttributes(cookie) } })
@@ -490,7 +493,13 @@ async function pull(
       return
     }
     const results = await runPolicies(snapshot.policies.filter((p) => ids.includes(p.id)))
-    if (started !== epoch || ws !== socket) {
+    // 读取期间密钥可能到期，交付结果前复核状态。
+    if (
+      started !== epoch ||
+      ws !== socket ||
+      !key.enabled ||
+      (key.expiresAt && key.expiresAt <= Date.now())
+    ) {
       error('INVALID_KEY')
       return
     }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const target = `${process.platform}-${process.arch}`
 const executable = fileURLToPath(
   new URL(
-    `../native/${target}/cookietap-mcp${process.platform === 'win32' ? '.exe' : ''}`,
+    `../native/${target}/cookie-tap${process.platform === 'win32' ? '.exe' : ''}`,
     import.meta.url,
   ),
 )

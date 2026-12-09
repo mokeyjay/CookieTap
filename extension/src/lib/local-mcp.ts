@@ -16,8 +16,8 @@ export function mcpConfig(key: string, port = DEFAULT_RELAY_PORT): string {
   return JSON.stringify(
     {
       mcpServers: {
-        cookietap: {
-          command: 'cookietap-mcp',
+        'cookie-tap': {
+          command: 'cookie-tap',
           args: [],
           env: {
             COOKIETAP_KEY: key,

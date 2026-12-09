@@ -6,23 +6,37 @@ CookieTap 的本地 MCP 包由 Agent 宿主自动启动，通过 stdio 提供工
 
 ## 安装
 
-有完整发行包时，只需要 Node.js 22+：
+npm 包名为 `cookie-tap`，安装后提供 `cookie-tap` 命令。需要 Node.js 22+ 和 npm。首次发布完成后，从 npm 官方 registry 安装：
 
 ```sh
-npm install -g ./dist/cookietap-0.1.0.tgz
-cookietap-mcp --version
+npm install -g cookie-tap
+cookie-tap --version
 ```
 
-当前产物为本地安装包，尚未发布 npm registry。不要直接从 registry 安装同名包。包内提供 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，无 postinstall、运行时下载、Go 依赖或开机服务注册。
+首次发布前，请使用下方的源码构建与本地安装方式。包内提供 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，无 postinstall、运行时下载、Go 依赖或开机服务注册。浏览器扩展需要单独安装：从 GitHub Release 下载并解压扩展 ZIP，然后在 Chrome / Edge 扩展管理页开启开发者模式，加载解压后的目录。
 
 从源码生成扩展和完整安装包：
 
 ```sh
 npm --prefix extension ci
 make build mcp
+npm install -g ./dist/cookie-tap-0.1.0.tgz
 ```
 
-这一步需要 [开发环境](development.md)。产物为 `dist/extension`、扩展 ZIP 和 `dist/cookietap-0.1.0.tgz`；包名中的版本来自根目录 version.json。将扩展目录加载到 Chrome / Edge 开发者模式。
+这一步需要 [开发环境](development.md)。产物为 `dist/extension`、扩展 ZIP 和 `dist/cookie-tap-0.1.0.tgz`；文件名中的版本来自根目录 version.json，安装时使用实际版本。将扩展目录加载到 Chrome / Edge 开发者模式。
+
+### 更新与旧包迁移
+
+从 registry 安装后，通过 npm 更新到 `latest` 对应的正式版本：
+
+```sh
+npm update -g cookie-tap
+cookie-tap --version
+```
+
+更新前关闭使用 CookieTap 的 MCP 实例，等待共享中继退出，再更新并重新启动 Agent。正常关闭后默认等待 30 秒；异常终止还可能需要等待租约过期。扩展需要另行更新并在浏览器扩展管理页重新加载；npm 不更新扩展。
+
+如果曾安装旧包名 `cookietap` 的本地 `.tgz`，先执行 `npm uninstall -g cookietap`，再安装 `cookie-tap`。旧 MCP 配置的 `command` 从 `cookietap-mcp` 改为 `cookie-tap`，也可从扩展重新复制配置；已有 key 继续使用。安装本地 `.tgz` 不会让 npm 从 GitHub Release 自动发现新版本；后续请改用 registry 安装，或手动安装新版 `.tgz`。
 
 ## Agent 配置
 
@@ -33,8 +47,8 @@ make build mcp
 ```json
 {
   "mcpServers": {
-    "cookietap": {
-      "command": "cookietap-mcp",
+    "cookie-tap": {
+      "command": "cookie-tap",
       "args": [],
       "env": {
         "COOKIETAP_KEY": "ct_REPLACE_WITH_YOUR_ACCESS_KEY"
@@ -46,7 +60,7 @@ make build mcp
 
 4. 按 MCP 宿主要求重新加载配置。宿主会启动 MCP，本机中继随后启动，扩展自动退避重连；可点「重新连接」立即尝试。
 
-上面是采用 mcpServers 的通用 JSON 示例；具体宿主的配置格式可能不同，但命令和环境变量保持一致。GUI 应用可能没有 npm 全局命令的 PATH，必要时把 command 改成 `which cookietap-mcp`（Windows 使用 `where cookietap-mcp`）输出的绝对路径。宿主必须在浏览器所在电脑上执行 MCP；云端、SSH、容器或 WSL 内的回环地址通常不是宿主电脑，需要另行部署连接方案。
+上面是采用 mcpServers 的通用 JSON 示例；具体宿主的配置格式可能不同，但命令和环境变量保持一致。GUI 应用可能没有 npm 全局命令的 PATH，必要时把 command 改成 `which cookie-tap`（Windows 使用 `where cookie-tap`）输出的绝对路径。宿主必须在浏览器所在电脑上执行 MCP；云端、SSH、容器或 WSL 内的回环地址通常不是宿主电脑，需要另行部署连接方案。
 
 每个 MCP 实例只使用配置中的一个 key，工具没有 key 覆盖参数。为不同 Agent 创建不同 key 即可分别控制策略、有效期和撤销。更换配置 key 后重新启动相应 MCP 实例。
 

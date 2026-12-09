@@ -29,7 +29,7 @@ make mcp
 
 make test runs Go race, vet, Vitest and strict types. make build collects notices, builds the extension, verifies production permissions and JS AST, cross-compiles Go and generates the ZIP in ignored dist.
 
-make mcp generates a local npm tarball with six native platforms and no runtime downloads. Root version.json overrides the template manifest version during the build. The npm package is currently private and is not published to the registry.
+make mcp generates `dist/cookie-tap-<version>.tgz` with six native platforms and no runtime downloads. The npm package is `cookie-tap`, its command is `cookie-tap`, and the template remains in npm/cookietap. Root version.json overrides the template manifest version during the build. Publishing to the public npm registry is enabled in the package configuration; building only generates files. Follow [npm publishing](npm-publishing.md) to upload manually.
 
 make release builds the server, extension and MCP sequentially, then generates dist/SHA256SUMS. The manifest includes only this version's distribution files, project license and server notices. The extension ZIP, npm package and Docker image also include LICENSE.
 
@@ -41,7 +41,7 @@ make release builds the server, extension and MCP sequentially, then generates d
 2. Full distribution builds, isolated Chromium HTTP/MCP integration, startup and Docker acceptance.
 3. Installation of the same MCP package on Linux, macOS and Windows, checking its checksum, attribution/license, stdio, shared relay and automatic shutdown.
 
-Tags such as v0.0.1 and v0.0.1-alpha.1 are the CI version source. The workflow writes the complete version without v into the build checkout's version.json, so builds and native tests agree without changing the committed development version first. It uploads cookietap-distribution and creates a draft GitHub Release after all checks pass. Tags containing - mark the draft as a Pre-release, including on reruns. Maintainers review and publish manually. No npm package or container image is published. No additional Secrets are required. Only the draft release job has contents: write; other jobs are read-only. External Actions are pinned to commit SHAs.
+Tags such as v0.0.1 and v0.0.1-alpha.1 are the CI version source. The workflow writes the complete version without v into the build checkout's version.json, so builds and native tests agree without changing the committed development version first. It uploads cookietap-distribution and creates a draft GitHub Release after all checks pass. Tags containing - mark the draft as a Pre-release, including on reruns. Maintainers review and publish the Release, then upload the same verified `.tgz` following the npm publishing guide. CI does not automatically publish npm packages or container images. No additional Secrets are required. Only the draft release job has contents: write; other jobs are read-only. External Actions are pinned to commit SHAs.
 
 Run make mcp-smoke locally to reproduce package installation and lifecycle checks. An actual GitHub Actions run is required after repository creation to confirm hosted runner results.
 
@@ -64,7 +64,7 @@ make mcp-browser additionally checks real npm installation, stdio, a fake relay 
 
 The root version.json holds the local development version; CI overrides this build input from its tag. Versions have exactly three numeric parts, optionally followed by -alpha.1, -beta.2, -rc.1 or another prerelease suffix. Numeric parts are at most 65535, have no leading zeros and cannot all be zero. The UI, Go executables and ZIP/tgz filenames retain the full version.
 
-Chrome manifest.version uses the three numeric parts; version_name retains the full version. npm metadata, Go executables and package filenames use that same full version directly, without a fourth-part mapping. The npm package stays private.
+Chrome manifest.version uses the three numeric parts; version_name retains the full version. npm metadata, Go executables and package filenames use that same full version directly, without a fourth-part mapping. Stable npm releases use `latest`; prereleases use `next`. A package name and version combination cannot be published twice.
 
 | Project version | Chrome version / version_name | npm metadata version |
 | --- | --- | --- |

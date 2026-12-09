@@ -129,3 +129,8 @@ README.md is the Chinese entry, README.en.md English, with brief introduction/qu
 - Configured keys live temporarily in active relay memory for authentication/signing. Private files and SQLite audit contain no access key or Cookie value. Agent results can enter upstream model/host history, whose retention is controlled by that provider.
 - Default port 17877 can be changed on both sides. POSIX control files use mode 600, directories 700. Control endpoints reject Origin, fixed Host prevents DNS rebinding, and Cookie APIs retain webpage-Origin denial.
 - MCP must execute on the browser's computer. Cloud/container/SSH/WSL loopback networks are not automatically bridged; remote deployment retains the existing service mode.
+
+## Unified npm package and command names — 2026-12-04
+
+- The npm package, installed command, packaged launcher and native executable all use `cookie-tap`. MCP configuration copied from the extension uses `cookie-tap` for both the server name and command.
+- Change command from `cookietap-mcp` to `cookie-tap` in old configuration. Access keys, protocols and relay data directories remain compatible. See [npm publishing](npm-publishing.md) for registry releases.

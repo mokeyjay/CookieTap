@@ -44,7 +44,7 @@ for (let index = 0; index < targets.length; index += 2) {
           '-trimpath',
           '-ldflags=-s -w',
           '-o',
-          join(folder, `cookietap-mcp${os === 'windows' ? '.exe' : ''}`),
+          join(folder, `cookie-tap${os === 'windows' ? '.exe' : ''}`),
           './cmd/cookietap-mcp',
         ],
         {
@@ -67,6 +67,6 @@ const { stdout } = await run(
     maxBuffer: 4 * 1024 * 1024,
   },
 )
-const filename = `cookietap-${version.version}.tgz`
+const filename = `cookie-tap-${version.version}.tgz`
 if (JSON.parse(stdout)[0].filename !== filename) throw new Error('npm 安装包版本与项目版本不一致')
 console.log(`npm 包已生成：dist/${filename}`)

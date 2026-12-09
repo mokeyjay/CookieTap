@@ -81,6 +81,7 @@ jobs:
           path: |
             dist/cookietap
             dist/cookietap-*
+            dist/cookie-tap-*.tgz
             dist/LICENSE
             dist/THIRD_PARTY_NOTICES-server.txt
             dist/SHA256SUMS

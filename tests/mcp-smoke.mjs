@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const { version } = JSON.parse(await readFile(join(root, 'version.json'), 'utf8'))
-const tarball = `cookietap-${version}.tgz`
+const tarball = `cookie-tap-${version}.tgz`
 const expected = (await readFile(join(root, 'dist/SHA256SUMS'), 'utf8'))
   .split('\n')
   .find((line) => line.endsWith(`  ${tarball}`))
@@ -145,15 +145,17 @@ try {
       stdio: 'pipe',
     },
   )
-  const installed = join(temp, 'installation/node_modules/cookietap')
+  const installed = join(temp, 'installation/node_modules/cookie-tap')
   const packageInfo = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
+  assert.equal(packageInfo.name, 'cookie-tap')
   assert.equal(packageInfo.version, version)
   // 比较许可正文，兼容 Windows 工作区或编辑器使用 CRLF 的情况。
   assert.equal(
     (await readFile(join(installed, 'LICENSE'), 'utf8')).replaceAll('\r\n', '\n'),
     (await readFile(join(root, 'LICENSE'), 'utf8')).replaceAll('\r\n', '\n'),
   )
-  const launcher = join(installed, 'bin/cookietap-mcp.mjs')
+  assert.deepEqual(packageInfo.bin, { 'cookie-tap': 'bin/cookie-tap.mjs' })
+  const launcher = join(installed, 'bin/cookie-tap.mjs')
   assert.equal(
     execFileSync(process.execPath, [launcher, '--version'], { encoding: 'utf8' }).trim(),
     version,

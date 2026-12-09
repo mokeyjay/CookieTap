@@ -29,7 +29,7 @@ make mcp
 
 `make test` 运行 Go race、vet、Vitest 与严格类型检查。`make build` 整理许可、构建扩展、检查生产权限及 JS AST、交叉编译 Go 并生成 ZIP。产物位于已忽略的 dist 目录。
 
-`make mcp` 生成含六种平台二进制的本地 npm 安装包，无运行时下载。模板 package.json 的版本在构建时由根 version.json 覆盖。npm 包目前标记 private，不执行 registry 发布。
+`make mcp` 生成 `dist/cookie-tap-<版本>.tgz`，包含六种平台二进制，无运行时下载。npm 包名为 `cookie-tap`，命令为 `cookie-tap`；模板仍位于 npm/cookietap，版本在构建时由根 version.json 覆盖。包配置允许发布到 npm 官方公共 registry；构建命令只生成文件，正式上传按 [npm 发布指南](npm-publishing.md)手动执行。
 
 `make release` 顺序构建服务端、扩展和 MCP，再生成 dist/SHA256SUMS；清单只包含本版本的发行文件、项目许可证与服务端第三方声明。扩展 ZIP、npm 包与 Docker 镜像也包含项目 LICENSE。
 
@@ -41,7 +41,7 @@ make mcp
 2. 完整发行构建、隔离 Chromium 的 HTTP/MCP 联调、启动脚本与 Docker 验收。
 3. 在 Linux、macOS、Windows 安装同一份 MCP 包，验证校验值、署名许可、stdio、共享中继及自动退出。
 
-标签是 CI 的版本来源，例如 v0.0.1 或 v0.0.1-alpha.1；工作流将去掉 v 的完整版本写入构建目录的 version.json，所有构建与原生测试使用同一版本，不要求提前修改仓库中的开发版本。工作流上传 cookietap-distribution 构建产物，通过全部检查后创建草稿 GitHub Release；标签带有 - 时标记为 Pre-release，重跑时也同步该标记。维护者检查后自行公开，不发布 npm 或容器镜像。无需额外 Secrets，只有草稿发行任务使用 contents: write，其余任务为只读；外部 Actions 固定到提交 SHA。
+标签是 CI 的版本来源，例如 v0.0.1 或 v0.0.1-alpha.1；工作流将去掉 v 的完整版本写入构建目录的 version.json，所有构建与原生测试使用同一版本，不要求提前修改仓库中的开发版本。工作流上传 cookietap-distribution 构建产物，通过全部检查后创建草稿 GitHub Release；标签带有 - 时标记为 Pre-release，重跑时也同步该标记。维护者检查后自行公开 Release，再按 npm 发布指南上传已验证的同一份 `.tgz`；当前 CI 不自动发布 npm 或容器镜像。无需额外 Secrets，只有草稿发行任务使用 contents: write，其余任务为只读；外部 Actions 固定到提交 SHA。
 
 可运行 `make mcp-smoke` 在本机复现 MCP 安装与生命周期检查。首次创建仓库后需实际运行 GitHub Actions，才能确认托管 runner 的结果。
 
@@ -64,7 +64,7 @@ node tests/docker.mjs
 
 本地开发版本维护在根目录 version.json；CI 由标签覆盖此构建输入。版本仅支持三段数字，可附加 -alpha.1、-beta.2、-rc.1 等预发布后缀；数字部分每段不超过 65535，不带前导零，不可全零。所有界面、Go 程序、ZIP 与 tgz 文件名保留完整版本。
 
-Chrome 的 manifest.version 只使用三段数字部分，version_name 保留完整版本。npm 元数据、Go 程序和安装包文件名均直接使用同一完整版本，不再进行四段版本映射。npm 包保持 private。
+Chrome 的 manifest.version 只使用三段数字部分，version_name 保留完整版本。npm 元数据、Go 程序和安装包文件名均直接使用同一完整版本，不再进行四段版本映射。npm 正式版使用 `latest` 标签，预发布版使用 `next`；同一包名和版本不能重复发布。
 
 | 项目版本 | Chrome version / version_name | npm 元数据 version |
 | --- | --- | --- |

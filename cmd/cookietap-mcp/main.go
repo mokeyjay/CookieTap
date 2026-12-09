@@ -30,7 +30,7 @@ func run() error {
 		return nil
 	}
 	if len(os.Args) > 2 || len(os.Args) == 2 && os.Args[1] != "relay" {
-		return errors.New("使用 cookietap-mcp 启动 MCP；请通过 COOKIETAP_KEY 环境变量提供密钥")
+		return errors.New("使用 cookie-tap 启动 MCP；请通过 COOKIETAP_KEY 环境变量提供密钥")
 	}
 	cfg := localrelay.Config{StateDir: os.Getenv("COOKIETAP_STATE_DIR")}
 	if value := os.Getenv("COOKIETAP_RELAY_PORT"); value != "" {

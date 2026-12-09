@@ -6,23 +6,37 @@ The Agent host launches CookieTap over stdio. The package starts or reuses a sha
 
 ## Install
 
-A complete release package needs only Node.js 22+:
+The npm package is `cookie-tap`, which installs the `cookie-tap` command. Node.js 22+ and npm are required. After the first registry release, install from the public npm registry:
 
 ```sh
-npm install -g ./dist/cookietap-0.1.0.tgz
-cookietap-mcp --version
+npm install -g cookie-tap
+cookie-tap --version
 ```
 
-Distribution is currently a local tarball; nothing has been published to the npm registry. Do not install an unrelated registry package with the same name. The tarball includes macOS, Linux and Windows executables for x64 and arm64, with no postinstall script, runtime download, Go requirement or system service registration.
+Before the first registry release, build and install locally as described below. The package includes macOS, Linux and Windows executables for x64 and arm64, with no postinstall script, runtime download, Go requirement or system service registration. Install the browser extension separately: download and extract its ZIP from a GitHub Release, enable developer mode in Chrome / Edge, then load the extracted directory.
 
 Build the extension and complete package from source:
 
 ```sh
 npm --prefix extension ci
 make build mcp
+npm install -g ./dist/cookie-tap-0.1.0.tgz
 ```
 
-This requires the [development environment](development.md). Outputs include `dist/extension`, its ZIP and `dist/cookietap-0.1.0.tgz`; the version comes from root version.json. Load the extension directory using Chrome / Edge developer mode.
+This requires the [development environment](development.md). Outputs include `dist/extension`, its ZIP and `dist/cookie-tap-0.1.0.tgz`. The filename version comes from root version.json; use the actual generated version when installing. Load the extension directory using Chrome / Edge developer mode.
+
+### Updates and migration
+
+After installing from the registry, update to the stable version selected by `latest`:
+
+```sh
+npm update -g cookie-tap
+cookie-tap --version
+```
+
+Close MCP instances using CookieTap and wait for the shared relay to exit before updating and restarting the Agent. Normal shutdown waits 30 seconds by default; abnormal termination may also need the lease to expire. Update the extension separately and reload it on the browser's extensions page; npm does not update it.
+
+If you previously installed a local `.tgz` named `cookietap`, run `npm uninstall -g cookietap` before installing `cookie-tap`. Change `command` from `cookietap-mcp` to `cookie-tap` in old MCP configurations, or copy fresh configuration from the extension; reuse existing keys. Installing a local `.tgz` does not make npm discover new GitHub Releases; switch to a registry install for future updates or install newer tarballs manually.
 
 ## Agent configuration
 
@@ -33,8 +47,8 @@ This requires the [development environment](development.md). Outputs include `di
 ```json
 {
   "mcpServers": {
-    "cookietap": {
-      "command": "cookietap-mcp",
+    "cookie-tap": {
+      "command": "cookie-tap",
       "args": [],
       "env": {
         "COOKIETAP_KEY": "ct_REPLACE_WITH_YOUR_ACCESS_KEY"
@@ -46,7 +60,7 @@ This requires the [development environment](development.md). Outputs include `di
 
 4. Reload the configuration as required by the host. It starts MCP and the relay, and the extension reconnects automatically with backoff. **Reconnect** triggers an immediate attempt.
 
-The JSON example uses mcpServers; host formats vary, while the command and environment remain the same. GUI applications may not inherit npm's global PATH. If necessary, replace command with the absolute path printed by `which cookietap-mcp` (`where cookietap-mcp` on Windows). MCP must execute on the browser's computer. A cloud, SSH, container or WSL loopback address usually belongs to a different environment and needs a separately designed connection.
+The JSON example uses mcpServers; host formats vary, while the command and environment remain the same. GUI applications may not inherit npm's global PATH. If necessary, replace command with the absolute path printed by `which cookie-tap` (`where cookie-tap` on Windows). MCP must execute on the browser's computer. A cloud, SSH, container or WSL loopback address usually belongs to a different environment and needs a separately designed connection.
 
 Each MCP instance uses exactly one configured key; tools cannot override it. Use separate keys for different Agents to control policies, expiry and revocation independently. Restart an MCP instance after changing its configured key.
 

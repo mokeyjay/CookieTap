@@ -221,14 +221,14 @@ try {
       '--ignore-scripts',
       '--no-audit',
       '--no-fund',
-      join(root, `dist/cookietap-${release.version}.tgz`),
+      join(root, `dist/cookie-tap-${release.version}.tgz`),
     ],
     {
       env: { ...process.env, npm_config_cache: join(root, '.cache/npm') },
       stdio: 'pipe',
     },
   )
-  const launcher = join(installation, 'node_modules/cookietap/bin/cookietap-mcp.mjs')
+  const launcher = join(installation, 'node_modules/cookie-tap/bin/cookie-tap.mjs')
   assert.equal(
     execFileSync(process.execPath, [launcher, '--version'], { encoding: 'utf8' }).trim(),
     release.version,
@@ -358,6 +358,43 @@ try {
   const descriptor = JSON.parse(await readFile(join(stateDir, `relay-${port}.json`), 'utf8'))
   relayPID = descriptor.pid
   assert.equal((await second.tool('get_status')).structuredContent.online, true)
+  // 在真实浏览器内暂停异步权限查询，验证 key 到期后不能继续提交写入。
+  const expiresDuringWrite = Date.now() + 2000
+  await rpc('key.save', {
+    key: { ...access, id: 'key-b', name: 'Agent B', secret: keyB, policyIds: ['write'], expiresAt: expiresDuringWrite },
+  })
+  await expect.poll(async () => (await second.tool('get_status')).structuredContent?.online).toBe(true)
+  await worker.evaluate(() => {
+    const scope = globalThis
+    scope.__originalPermissionQuery = chrome.permissions.getAll.bind(chrome.permissions)
+    scope.__permissionQueryStarted = false
+    chrome.permissions.getAll = async () => {
+      const granted = await scope.__originalPermissionQuery()
+      scope.__permissionQueryStarted = true
+      await new Promise((resolve) => { scope.__releasePermissionQuery = resolve })
+      return granted
+    }
+  })
+  const expiringWrite = second.tool('set_cookie', {
+    ...write, cookie: { ...write.cookie, value: 'fixture-expired-key-must-not-write' },
+  })
+  await expect.poll(() => worker.evaluate(() => globalThis.__permissionQueryStarted)).toBe(true)
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, expiresDuringWrite - Date.now()) + 100))
+  await worker.evaluate(() => {
+    chrome.permissions.getAll = globalThis.__originalPermissionQuery
+    globalThis.__releasePermissionQuery()
+  })
+  assert.equal((await expiringWrite).isError, true)
+  assert.equal(
+    (await context.cookies(fixtureURL)).find((cookie) => cookie.name === 'session').value,
+    cookieValue,
+    'key 在权限查询期间过期后仍执行了 Cookie 写入',
+  )
+  await rpc('key.save', {
+    key: { ...access, id: 'key-b', name: 'Agent B', secret: keyB, policyIds: ['write'] },
+  })
+  await expect.poll(async () => (await second.tool('get_status')).structuredContent?.online).toBe(true)
+  console.log('通过：key 在异步权限检查期间过期时，浏览器拒绝实际写入')
   await first.close()
   assert.equal((await second.tool('set_cookie', write)).isError ?? false, false)
   assert.equal((await second.tool('pull_cookies')).structuredContent.results[0].value, changedValue)

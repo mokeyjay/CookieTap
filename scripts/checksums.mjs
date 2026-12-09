@@ -17,7 +17,7 @@ const files = [
   'cookietap-linux-arm64',
   'cookietap-windows-amd64.exe',
   `cookietap-extension-${version}.zip`,
-  `cookietap-${version}.tgz`,
+  `cookie-tap-${version}.tgz`,
 ].sort()
 const lines = []
 for (const file of files) {

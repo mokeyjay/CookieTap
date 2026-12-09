@@ -163,3 +163,8 @@
 - 中继只在有效租约内存中暂存配置 key，用于认证与签名；私有文件与 SQLite 审计不保存访问 key 或 Cookie 值。工具结果仍会进入 Agent，上游模型与宿主的历史保留由其提供方管理。
 - 默认端口 17877 可在扩展与 MCP 配置中同时调整。控制文件采用 POSIX 600、目录 700，控制接口拒绝 Origin，固定 Host 防 DNS rebinding；所有 Cookie API 沿用网页 Origin 拒绝规则。
 - 本机模式要求 MCP 在浏览器所在电脑执行。云端、容器、SSH、WSL 等不同回环网络不自动打通；远程继续使用原部署模式。
+
+## npm 包与命令统一命名（2026-12-04）
+
+- npm 包名、安装后的命令、包内启动器及原生程序统一使用 `cookie-tap`。扩展复制的 MCP 配置使用 `cookie-tap` 作为服务名称和 command。
+- 旧配置中的 command 从 `cookietap-mcp` 更新为 `cookie-tap`；访问 key、协议及中继数据目录继续沿用。发布到 npm 的步骤见 [npm 发布指南](npm-publishing.md)。

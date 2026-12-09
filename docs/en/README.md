@@ -9,6 +9,7 @@
 | [API reference](api.md) | HTTP endpoints, authentication, parameters, responses, errors and matching |
 | [Deployment](deployment.md) | Startup script, binary, Docker, remote access and token rotation |
 | [Development](development.md) | Project structure, builds, tests, versioning and localization |
+| [npm publishing](npm-publishing.md) | First cookie-tap release, versions, prereleases, verification and common errors |
 | [Privacy](privacy.md) | Local data, Cookie access, server audit and permissions |
 | [Implementation decisions](implementation-decisions.md) | Design choices and changes |
 | [Validation](validation.md) | Completed checks, historical stages and unverified areas |

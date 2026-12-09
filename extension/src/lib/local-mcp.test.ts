@@ -15,9 +15,9 @@ describe('本地 MCP', () => {
     )
   })
   it('MCP 配置把 key 放入宿主环境，并保留自定义端口', () => {
-    const config = JSON.parse(mcpConfig('ct-test', 18888)).mcpServers.cookietap
+    const config = JSON.parse(mcpConfig('ct-test', 18888)).mcpServers['cookie-tap']
     expect(config.env).toEqual({ COOKIETAP_KEY: 'ct-test', COOKIETAP_RELAY_PORT: '18888' })
-    expect(config.command).toBe('cookietap-mcp')
+    expect(config.command).toBe('cookie-tap')
     expect(config.args).toEqual([])
   })
   it('禁用、过期和未绑定策略的密钥不参与本地握手', () => {
