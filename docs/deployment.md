@@ -50,6 +50,8 @@ cp .env.example .env
 
 `compose.yml` 默认发布 `127.0.0.1:8787`，镜像为 scratch 单文件，以 UID/GID 65532 运行，根文件系统只读，审计写入 `audit` 命名卷 `/data/audit.db`。更换宿主端口时修改映射左侧，例如 `127.0.0.1:8788:8787`，扩展使用宿主端口。
 
+正式版标签推送时，CI 会把同一镜像构建并推送到 `ghcr.io/mokeyjay/cookietap`：稳定版同时带 `latest` 与版本号标签，预发布只推版本号。可直接 `docker pull`，或将 `compose.yml` 中的 `image` 改为该地址。
+
 普通 `docker compose down` 保留命名卷；`down -v` 删除审计数据。备份 SQLite 时停止服务或使用一致性备份，不只复制正在写入的数据库主文件。
 
 ## 远程访问

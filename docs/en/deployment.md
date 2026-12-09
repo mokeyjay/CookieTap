@@ -50,6 +50,8 @@ Set TAP_TOKEN in `.env`, then run `docker compose up -d`. View status with `dock
 
 `compose.yml` publishes `127.0.0.1:8787`. The scratch image contains one binary, runs as UID/GID 65532 with a read-only root, and stores audit in named volume audit at `/data/audit.db`. Change the host side of the mapping for another port, e.g. `127.0.0.1:8788:8787`; use that host port in the extension.
 
+On release tags, CI builds and pushes the same image to `ghcr.io/mokeyjay/cookietap`: stable releases carry `latest` plus a version tag, prereleases only a version tag. Pull it directly, or point `image` in `compose.yml` at it.
+
 Normal `docker compose down` retains the volume; `down -v` deletes audit data. Stop the service or use a consistent SQLite backup, rather than copying only the main file while writes are active.
 
 ## Remote access
