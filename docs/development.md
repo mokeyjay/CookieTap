@@ -71,7 +71,7 @@ Chrome 的 manifest.version 只使用三段数字部分，version_name 保留完
 | 0.1.0 | 0.1.0 / 0.1.0 | 0.1.0 |
 | 0.0.1-alpha.1 | 0.0.1 / 0.0.1-alpha.1 | 0.0.1-alpha.1 |
 
-图标统一使用 lucide-react；运行 `npm --prefix extension run icons` 可用已安装的 Chromium 从 Cookie 组件生成四种 PNG。生成资源随源码保留，普通构建不依赖浏览器。使用 shadcn/ui 交互组件，避免另画图形或自制替代交互。
+品牌 Logo 以根目录 `logo.png` 为源文件；运行 `npm --prefix extension run icons`，使用已安装的 Chromium 清理透明区域杂点、居中并生成 16、32、48、128 像素扩展图标、256 像素界面 Logo 和 512 像素文档 Logo。侧栏、弹窗、关于页、favicon、扩展清单和中英文 README 使用这些资源。生成资源随源码保留，普通构建不依赖浏览器。功能图标继续使用 lucide-react，交互组件使用 shadcn/ui。
 
 ## 国际化与文档
 

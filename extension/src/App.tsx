@@ -3,7 +3,6 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  Cookie,
   Info,
   KeyRound,
   Menu,
@@ -43,6 +42,7 @@ import {
 } from '@/components/ui/sidebar'
 import { AuditPanel } from '@/components/audit-panel'
 import { AboutPanel } from '@/components/about-panel'
+import { BrandLogo } from '@/components/brand-logo'
 import { KeyDialog } from '@/components/key-dialog'
 import { KeyTable } from '@/components/key-table'
 import { PolicyDialog } from '@/components/policy-dialog'
@@ -83,6 +83,7 @@ function Navigation({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
+              className="h-10 group-data-[collapsible=icon]:p-1!"
               onClick={() => {
                 onSelect('policies')
                 if (isMobile) setOpenMobile(false)
@@ -90,7 +91,7 @@ function Navigation({
               aria-label="CookieTap"
               tooltip="CookieTap"
             >
-              <Cookie />
+              <BrandLogo />
               <span className="text-base font-semibold group-data-[collapsible=icon]:hidden">
                 CookieTap
               </span>

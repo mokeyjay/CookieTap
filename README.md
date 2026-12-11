@@ -1,5 +1,7 @@
 # CookieTap
 
+<p><img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" /></p>
+
 简体中文 | [English](README.en.md)
 
 面向开发者和 AI Agent 的实时 Cookie 网关。通过本地 MCP 包自动启动中继，扩展按策略读写 Cookie；Agent 在 MCP 配置中填写访问密钥，权限始终限定在其绑定的浏览器和策略。支持 Chrome / Edge、中英文界面，同时保留 HTTP 与远程部署。
