@@ -1,0 +1,24 @@
+{
+  "tool": "内置 image_gen",
+  "transparent_background": true,
+  "concepts": [
+    {
+      "id": "01-portion",
+      "name": "A · 分取一小块",
+      "description": "从一枚完整饼干中，仅分取需要的一小块",
+      "prompt": "Use case: logo-brand. Create ONE extremely simple original CookieTap logo symbol for a developer tool that provides only the authorized portion of browser Cookie data. Concept A: portioning ONE chocolate-chip cookie. A round warm-amber cookie is neatly divided into a large five-sixths body and one small one-sixth wedge. Slide that small wedge radially outward by ONLY a narrow transparent gap, so the two aligned parts still clearly reconstruct one almost-complete round cookie. The cut boundaries are two crisp straight radial lines, not a bite. Put exactly two small dark chocolate circular chips on the large body and one small chip on the separated wedge, making both parts unmistakably cookie. The wedge is a real piece of the cookie, not an arrow or cursor. Flat solid amber #EBA831 and dark chocolate #57331F, clean geometric vector-style construction, smooth edges, generous visual weight, balanced compact silhouette readable at 16px. Centered square composition, whole mark inside canvas with 10% clear margins. Genuinely transparent background and transparent gap between cookie parts. Output one standalone symbol only. No faucet, water, mouse pointer, hand, selection box, floating crumbs, text, letters, background tile, halo, glow, shadows, gradients, texture, photo realism, 3D, mockup, or presentation board."
+    },
+    {
+      "id": "02-select-chip",
+      "name": "B · 选中一颗豆",
+      "description": "保留完整饼干，只突出被选中的那一颗",
+      "prompt": "Use case: logo-brand. Create ONE very simple original CookieTap logo symbol about selective extraction: choose only the needed part of Cookie data. Concept B: selecting ONE chocolate chip from an otherwise intact round cookie. Preserve a full clean round warm-amber biscuit silhouette. Use exactly THREE round chocolate-chip-sized dots in total: two ordinary dark-brown embedded chips, and one deep-teal selected chip, positioned near the upper perimeter and lifted just slightly beyond the cookie edge with a thin crisp transparent separation around it. The selected chip has the same simple circular geometry as the other two and appears deliberately singled out; the main cookie stays whole with no wedge or bite removed. Visually restrained, memorable modern developer-tool brand mark, thick clean shapes that read at 16px. Strictly flat solid warm amber #EBA831, chocolate #57331F, selected teal #176B65; precise vector-like geometry, no shading. Centered square composition with 10% transparent margins. Genuinely transparent background, no opaque backing shape. Exactly one isolated finished symbol. No faucet, water, mouse pointer, cursor, hand, click rays, magnifying glass, checkmark, dotted selection box, text, letters, gradients, texture, halo, glow, shadows, 3D, mockup or presentation board."
+    },
+    {
+      "id": "03-take-one",
+      "name": "C · 抽出一片",
+      "description": "从叠放的饼干中，需要时取出一份",
+      "prompt": "Use case: logo-brand. Create ONE polished minimalist CookieTap logo symbol about taking just one portion on demand. Concept C: taking ONE cookie from a small stack. Use exactly TWO overlapping simplified round chocolate-chip cookies. The front cookie is slid outward a short distance, as if a single serving is being taken when needed; the back cookie remains tucked behind, with only one broad clean crescent of its silhouette visible. Put just three small dark chocolate circular chips on the front cookie, and no tiny details on the visible rear crescent. Keep the emblem compact and optically balanced rather than a sprawling stack. Flat solid warm biscuit gold for the front, a slightly deeper flat biscuit amber for the rear, and dark chocolate chips. Separate overlapping contours clearly with a very narrow clean transparent clearance, not a shadow. Premium geometric vector-style logo with simple substantial shapes and a strong silhouette that remains clear at 16px. Centered on a square genuinely transparent canvas with 10% outer margins. One final isolated symbol only. No extra cookies, tray, package, hand, faucet, water, cursor, arrows, text, letters, background tile, gradients, baked texture, glow, shadows, realistic depth, 3D, mockup or presentation board."
+    }
+  ]
+}

@@ -71,7 +71,7 @@ Chrome manifest.version uses the three numeric parts; version_name retains the f
 | 0.1.0 | 0.1.0 / 0.1.0 | 0.1.0 |
 | 0.0.1-alpha.1 | 0.0.1 / 0.0.1-alpha.1 | 0.0.1-alpha.1 |
 
-Icons come from lucide-react. `npm --prefix extension run icons` renders the Cookie component to four PNG sizes using installed Chromium. Commit generated PNGs; normal builds need no browser. Use shadcn/ui interaction components rather than drawing replacement icons or controls.
+The root `logo.png` is the brand source. Run `npm --prefix extension run icons` with installed Chromium to remove faint specks in transparent areas, center the artwork and export 16, 32, 48 and 128 px extension icons, a 256 px UI logo and a 512 px documentation logo. These assets serve the sidebar, popup, About page, favicons, extension manifest and both READMEs. Commit generated PNGs; normal builds need no browser. Keep lucide-react for functional icons and shadcn/ui for interaction components.
 
 ## Localization and docs
 

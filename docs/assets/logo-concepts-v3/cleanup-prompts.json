@@ -1,0 +1,14 @@
+{
+  "tool": "内置 image_gen",
+  "transparent_background": true,
+  "edits": [
+    {
+      "index": 0,
+      "prompt": "Edit this CookieTap logo into clean production-style FLAT logo artwork. Preserve its concept and placement: a golden chocolate-chip COOKIE used as the top valve knob of an obvious WATER FAUCET with a charcoal body and downturned spout. Remove the entire orange/grey fuzzy halo around the cookie and all mottling, glow, texture, shading and gradients. Redraw the cookie as one perfectly flat warm biscuit-gold fill, the three chips as clean simple dark-brown shapes, and the faucet as one flat charcoal fill. Use precise smooth edges with only normal thin antialiasing. Everything outside these actual solid shapes must be fully alpha-transparent, including the halo area. No background, no white matte, no drawn checkerboard, no shadows, no decorative outline, no additional objects or text. Keep the whole mark comfortably inside the canvas with clear transparent margins. This is a tiny browser-extension logo, not a food illustration."
+    },
+    {
+      "index": 2,
+      "prompt": "Edit this CookieTap logo into a CLEAN FLAT TWO-COLOR brand mark with genuine transparency. Preserve the basic golden round cookie with a small rounded bite and two dark chocolate chips. The center WATER FAUCET shape MUST BE A FULLY TRANSPARENT CUTOUT, not a pale/white/cream filled shape, not a relief or engraving: remove every pixel inside the entire faucet silhouette, including its T-shaped handle, stem, body and downturned spout, so other backgrounds will show through it. Remove the entire fuzzy colored halo outside the cookie; every pixel outside the cookie perimeter must also be fully transparent. Make the cookie a single solid biscuit-gold fill and both chips solid dark brown. Smooth clean geometric boundaries, only thin edge antialiasing. No glow, embossing, mottling, texture, gradients, shadows, white matte, checkerboard drawn into the asset, background tile, extra objects, text or letters. Keep the complete mark inside the square canvas with about 10% clear transparent margins."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "tool": "内置 image_gen",
+  "transparent_background": true,
+  "concepts": [
+    {
+      "id": "01-cookie-seal",
+      "name": "A · 饼干印章",
+      "prompt": "Use case: logo-brand. Design ONE refined original logo symbol for CookieTap, an open-source browser Cookie gateway. This is concept A: a warm, modern biscuit seal. A softly squared biscuit silhouette with beautifully rounded cushioned corners, one tiny rounded bite in the upper-right corner, and just three well-spaced small dark-chocolate circular chips. The chips are solid brown dots, NOT holes. The biscuit is natural warm golden amber; chips are deep espresso. Flat two-color artwork, precise smooth geometric edges, no outline, no texture. Make the shape feel intentional and premium, like a polished developer-tool app icon rather than an emoji or food illustration. Balanced optical proportions and lots of breathing room around the chips. Strong distinctive silhouette, recognizable at 16px. Isolated centered symbol on a genuinely transparent square canvas with about 10% clear margins. No text, letters, cursor, pointer cutout, triangular mouth, Pac-Man shape, cheese shape, shadows, gradients, 3D, decorative sparkles, mockups, or presentation board. Deliver exactly one clean final symbol."
+    },
+    {
+      "id": "02-ct-monogram",
+      "name": "B · CT 连字",
+      "prompt": "Use case: logo-brand. Design ONE polished original geometric CT monogram for CookieTap, an open-source browser Cookie gateway used by developers and AI agents. This is concept B: a compact typographic brand mark. Integrate a bold rounded C and a clear capital T into a visually balanced square symbol; the letters share geometry but remain readable as CT. Charcoal C with a small warm biscuit-gold T accent. Consistent thick strokes, softly rounded ends, generous clean negative space, precise optical alignment, memorable professional proportions. Modern understated developer-tool identity. The mark must look good in one color as well as its two-color version and stay readable as a tiny 16px extension icon. Genuinely transparent background, centered square composition, about 10% outer margins. Text in the mark is exactly 'CT'; no additional wording. No literal biscuit, chocolate chips, dots floating around the mark, mouse pointer, shield, lock, browser window, complex interwoven maze, thin lines, shadows, gradients, textures, 3D, mockups, or presentation board. Deliver one finished symbol only."
+    },
+    {
+      "id": "03-cookie-click",
+      "name": "C · 点击取用",
+      "prompt": "Use case: logo-brand. Design ONE refined original app-icon logo for CookieTap, a developer tool that gives an AI agent on-demand access to authorized browser Cookies. This is concept C: a clear, friendly click-to-use symbol. A charcoal rounded-square tile containing a small warm golden biscuit circle and a crisp ivory mouse-pointer arrow overlapping its lower-right edge. The biscuit has only two tiny solid chocolate-chip dots. The pointer is a positive ivory shape with a simple dark separation edge, NOT a hole cut into the cookie, NOT a bite or triangular mouth. Visually unify the cookie and pointer into a simple balanced emblem with precise flat geometry and enough separation to read at 16px. The cookie should feel warm and the cursor should feel crisp; polished software-product branding rather than clip art. Only charcoal, natural biscuit gold and ivory. Tile occupies about 84% of a square canvas, transparent outside the tile, clean antialiased edges. No text, letters, arrows circling the mark, click rays, extra small decorations, gradients, texture, shadows, bevels, 3D, mockups, or presentation board. Deliver exactly one final symbol."
+    }
+  ]
+}

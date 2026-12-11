@@ -1,5 +1,6 @@
 import { t } from '@/lib/i18n'
-import { Cookie, FileText } from 'lucide-react'
+import { FileText } from 'lucide-react'
+import { BrandLogo } from '@/components/brand-logo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -48,7 +49,7 @@ export function AboutPanel({
     <Card className="max-w-xl shadow-none">
       <CardContent className="space-y-5">
         <div className="flex items-center gap-3">
-          <Cookie className="size-8 shrink-0" aria-hidden="true" />
+          <BrandLogo className="size-8" />
           <span className="text-xl font-semibold">CookieTap</span>
           <Badge variant="secondary" className="ml-auto">
             v{APP_VERSION}

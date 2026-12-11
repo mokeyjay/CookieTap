@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowUpRight, Cookie, RefreshCw } from 'lucide-react'
+import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ReadingButton } from '@/components/reading-button'
+import { BrandLogo } from '@/components/brand-logo'
 import {
   Table,
   TableBody,
@@ -78,7 +79,7 @@ function Popup() {
     <TooltipProvider>
       <div className="w-90 space-y-4 p-4">
         <header className="flex items-center gap-2">
-          <Cookie className="size-5" />
+          <BrandLogo />
           <span className="mr-auto font-semibold">CookieTap</span>
           <Badge
             variant={

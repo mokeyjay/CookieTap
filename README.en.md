@@ -1,5 +1,7 @@
 # CookieTap
 
+<p><img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" /></p>
+
 [简体中文](README.md) | English
 
 A real-time Cookie gateway for developers and AI agents. A local MCP package starts the relay automatically, while the extension enforces Cookie policies. Each Agent supplies an access key in its MCP configuration, scoped to one browser and its bound policies. Supports Chrome / Edge, Chinese and English, with HTTP and remote deployment retained.
