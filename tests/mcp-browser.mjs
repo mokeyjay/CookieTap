@@ -237,8 +237,8 @@ try {
   await cp(join(root, 'dist/extension'), extension, { recursive: true })
   const manifest = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'))
   assert.equal(manifest.host_permissions, undefined)
-  // 仅隔离测试副本授权回环网站；不接触个人浏览器和生产 manifest。
-  manifest.host_permissions = ['*://127.0.0.1/*']
+  // 仅隔离测试副本预授予全站权限，验证浏览器授权更宽时仍受策略范围限制。
+  manifest.host_permissions = ['*://*/*']
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest))
   context = await chromium.launchPersistentContext(join(temp, 'profile'), {
     channel: 'chromium',
@@ -247,6 +247,9 @@ try {
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   })
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+  assert.deepEqual(await worker.evaluate(async () => (await chrome.permissions.getAll()).origins), [
+    '*://*/*',
+  ])
   const extensionID = new URL(worker.url()).host
   const site = await context.newPage()
   await site.goto(fixtureURL)
@@ -402,7 +405,7 @@ try {
     (await context.cookies(fixtureURL)).find((cookie) => cookie.name === 'session').value,
     changedValue,
   )
-  console.log('通过：多个宿主共用中继，启动者退出后另一宿主仍可读写真实浏览器 Cookie')
+  console.log('通过：全站授权下策略内 Cookie 正常读写；多个宿主共享中继且启动者退出不影响其他宿主')
 
   await rpc('pause', { paused: true })
   await expect
@@ -492,6 +495,11 @@ try {
     },
   })
   assert.equal((await second.tool('pull_cookies')).structuredContent.results.length, 0)
+  assert.equal((await second.tool('set_cookie', write)).isError, true)
+  assert.equal(
+    (await context.cookies(fixtureURL)).find((cookie) => cookie.name === 'session').value,
+    changedValue,
+  )
   await page.getByRole('button', { name: '设置', exact: true }).click()
   await expect(page.getByRole('combobox', { name: '连接方式' })).toContainText('本地 MCP')
   await expect(page.getByLabel('TAP_TOKEN', { exact: true })).toHaveCount(0)

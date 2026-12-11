@@ -16,7 +16,7 @@
 | scripts, tests | Builds, icons, notices, checks and isolated integration tests |
 | docs, docs/en | Chinese documentation and English counterparts |
 
-Use Go 1.27.4+, Node.js 22.12+, npm, Python 3 and Chrome / Edge 116+. Go-only builds need no frontend tools. Both root and extension/.npmrc use the official npm registry; the lockfile has no third-party mirror URLs.
+Use Go 1.27.5+, Node.js 22.12+, npm, Python 3 and Chrome / Edge 116+. Go-only builds need no frontend tools. Both root and extension/.npmrc use the official npm registry; the lockfile has no third-party mirror URLs.
 
 ```sh
 npm --prefix extension ci

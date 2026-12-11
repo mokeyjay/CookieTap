@@ -16,7 +16,7 @@
 | scripts、tests | 构建、图标、许可、检查和独立联调 |
 | docs、docs/en | 中文文档与英文镜像 |
 
-环境：Go 1.27.4+、Node.js 22.12+、npm、Python 3；Chrome / Edge 116+。仅构建 Go 不需要前端工具。根目录与 extension/.npmrc 均使用 npm 官方源，锁文件不引用第三方镜像。
+环境：Go 1.27.5+、Node.js 22.12+、npm、Python 3；Chrome / Edge 116+。仅构建 Go 不需要前端工具。根目录与 extension/.npmrc 均使用 npm 官方源，锁文件不引用第三方镜像。
 
 ```sh
 npm --prefix extension ci

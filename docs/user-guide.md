@@ -6,7 +6,7 @@
 
 Agent 本机使用推荐[本地 MCP](mcp.md)：安装 npm 包，加载扩展，创建策略与 key，再把 key 填入 Agent 的 MCP 配置。扩展默认选择「本地 MCP」，无需手动启动服务或填写 TAP_TOKEN。下文启动脚本用于脚本 HTTP、Docker 或远程服务模式。
 
-源码构建需要 Go 1.27.4+、Node.js 22.12+、npm 和 Python 3：
+源码构建需要 Go 1.27.5+、Node.js 22.12+、npm 和 Python 3：
 
 ```sh
 make build

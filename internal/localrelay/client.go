@@ -121,7 +121,8 @@ func (c *Client) Ensure(ctx context.Context) error {
 	if err := cmd.Start(); err != nil {
 		return errors.New("无法启动 CookieTap 本机中继")
 	}
-	_ = cmd.Process.Release()
+	// 等待在后台进行：中继继续独立运行，退出或端口竞争失败的子进程也能及时回收。
+	go func() { _ = cmd.Wait() }()
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	for {

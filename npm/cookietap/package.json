@@ -1,6 +1,6 @@
 {
   "name": "cookie-tap",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "author": "mokeyjay",
   "license": "MIT",
   "description": "CookieTap local MCP server and browser relay",

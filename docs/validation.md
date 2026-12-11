@@ -173,3 +173,13 @@
 - make release 通过：四种服务端交叉编译、六种 MCP 交叉编译及扩展 ZIP；六种 MCP 均确认使用 Go 1.27.4。自动生成的 SHA256SUMS 共 9 项全部匹配，扩展 ZIP 与构建目录一致。
 - 新增 MCP 原生冒烟脚本，macOS ARM64 实测包校验、真实 npm 安装、署名许可、stdio、工具发现、共享中继和自动退出通过。
 - GitHub Actions 配置包含单测/审计、完整联调、三平台原生冒烟与版本标签草稿 Release；固定外部 Actions 的提交 SHA，actionlint 检查通过。尚未创建远程仓库或实际运行托管 runner，Linux / Windows 的原生冒烟结果待首次 CI 确认；未发布或提交 Git。
+
+## 阶段 19：开源审查问题修复（2026-12-11）
+
+- Go 基线、Docker 构建镜像与中英文环境要求统一为 1.27.5；本机使用 Go 1.27.5，govulncheck 为 0 项漏洞，go mod verify 与 tidy 差异检查通过。
+- 浏览器实际授权支持 `*://*/*`、`https://*/*`、`http://*/*` 和 `<all_urls>`，读写复用授权模式解析。策略白名单仍限制为具体域名，HTTP 授权仍不能读取 Secure Cookie，精确主机策略仍不能写入影响父域的 Domain Cookie。
+- 回归测试先在旧实现上复现全站授权读写失败和并发 MCP 遗留僵尸进程，再验证修复。make test 通过 Go race/vet、85 项扩展测试、TypeScript 和双语文档检查。
+- MCP 后台中继改为异步 Wait 回收子进程，不阻塞宿主或中断其他宿主共用的中继。原生冒烟新增 12 个客户端并发冷启动和强杀后的并发恢复；macOS ARM64 实测父 MCP 存活时只保留一个正常中继，无僵尸子进程，最终自动退出通过。现有三平台 CI 会执行该冒烟；本轮未运行更新后的 Linux / Windows 原生回归。
+- 隔离 Chromium 的 MCP 测试副本实际预授予全站权限，验证策略内 Cookie 实时读取和写入、策略外读取为空及写入拒绝；错误证明、跨 key 伪造、权限查询期间 key 过期、共享中继、暂停/撤销及崩溃恢复均通过。生产 manifest 仍仅声明按需权限。
+- 完整 HTTP 浏览器回归、启动脚本及 Go 1.27.5 Docker 构建与容器验收通过；审计无 Cookie 原值或明文凭证，不访问个人浏览器。
+- make release 重新生成扩展 ZIP、npm 包与校验清单；11 个服务端/MCP 原生程序均确认使用 Go 1.27.5，9 项 SHA256 与扩展 ZIP 逐文件检查通过，第三方许可同步重新生成。未提交 Git、未发布 npm 或镜像。

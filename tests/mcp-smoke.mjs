@@ -40,11 +40,11 @@ async function waitUntil(check, message) {
 }
 
 class MCP {
-  constructor(launcher, port) {
+  constructor(launcher, port, native = false) {
     this.pending = new Map()
     this.sequence = 0
     this.stderr = ''
-    this.child = spawn(process.execPath, [launcher], {
+    this.child = spawn(native ? launcher : process.execPath, native ? [] : [launcher], {
       env: {
         ...process.env,
         COOKIETAP_KEY: key,
@@ -122,6 +122,20 @@ class MCP {
   }
 }
 
+async function checkRelayChildren(parents, relayPID) {
+  if (process.platform === 'win32') return
+  const parentPIDs = new Set(parents.map((client) => client.child.pid))
+  // 保持 MCP 父进程存活，避免父进程退出后由系统代为回收僵尸而掩盖问题。
+  await waitUntil(() => {
+    const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,stat='], { encoding: 'utf8' })
+      .trim()
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter(([, parent]) => parentPIDs.has(Number(parent)))
+    return rows.length === 1 && Number(rows[0][0]) === relayPID && !rows[0][2].startsWith('Z')
+  }, '并发启动或重启后出现未回收的 relay 子进程')
+}
+
 try {
   // 通过 Node 执行 npm CLI，避免 Windows 的 npm.cmd 需要 shell 转义。
   const npmCLI =
@@ -191,8 +205,49 @@ try {
     }
   }, '最后一个 MCP 退出后，共享中继未自动回收')
   relayPID = undefined
+
+  const executable = join(
+    installed,
+    'native',
+    `${process.platform}-${process.arch}`,
+    `cookie-tap${process.platform === 'win32' ? '.exe' : ''}`,
+  )
+  // 直接并发启动原生入口，减少 Node 启动时间差，覆盖端口抢占失败的子进程回收。
+  const concurrent = Array.from({ length: 12 }, () => new MCP(executable, port, true))
+  await Promise.all(concurrent.map((client) => client.initialize()))
+  relayPID = JSON.parse(await readFile(controlFile, 'utf8')).pid
+  await Promise.all(concurrent.map((client) => client.status()))
+  await checkRelayChildren(concurrent, relayPID)
+
+  const previousRelay = relayPID
+  process.kill(previousRelay, 'SIGKILL')
+  await waitUntil(async () => {
+    const current = JSON.parse(await readFile(controlFile, 'utf8'))
+    if (current.pid !== previousRelay) return true
+    try {
+      await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(500) })
+      return false
+    } catch {
+      return true
+    }
+  }, '旧中继未在终止信号后退出')
+  await Promise.all(concurrent.map((client) => client.status()))
+  relayPID = JSON.parse(await readFile(controlFile, 'utf8')).pid
+  assert.notEqual(relayPID, previousRelay, '中继被终止后未重新启动')
+  await checkRelayChildren(concurrent, relayPID)
+  await Promise.all(concurrent.map((client) => client.close()))
+  await waitUntil(async () => {
+    try {
+      await readFile(controlFile)
+      return false
+    } catch (error) {
+      if (error.code === 'ENOENT') return true
+      throw error
+    }
+  }, '并发 MCP 全部退出后，共享中继未自动回收')
+  relayPID = undefined
   console.log(
-    `MCP 冒烟检查通过（${process.platform}/${process.arch}）：包校验、安装与署名许可、stdio、工具发现、共享中继和自动退出。`,
+    `MCP 冒烟检查通过（${process.platform}/${process.arch}）：包校验、安装与署名许可、stdio、工具发现、共享中继、12 个并发客户端、崩溃恢复和自动退出。`,
   )
 } finally {
   for (const client of clients) {

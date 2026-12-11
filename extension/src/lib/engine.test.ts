@@ -103,6 +103,23 @@ describe('匹配与域名授权', () => {
     ).toEqual([])
     expect(coversCookie('http://*.example.com/*', cookie)).toBe(false)
   })
+  it.each(['*://*/*', 'https://*/*', '<all_urls>'])(
+    '浏览器全站授权 %s 允许读取，但不扩大策略范围',
+    (origin) => {
+      expect(evaluate([policy], [cookie], [origin])).toHaveLength(1)
+      expect(evaluate([policy], [{ ...cookie, domain: 'outside.test' }], [origin])).toEqual([])
+    },
+  )
+  it('HTTP 全站授权仍然不能读取 Secure Cookie', () => {
+    expect(evaluate([policy], [cookie], ['http://*/*'])).toEqual([])
+    expect(evaluate([policy], [{ ...cookie, secure: false }], ['http://*/*'])).toHaveLength(1)
+  })
+  it.each(['*://*/*', 'http://*/*', 'https://*/*', '<all_urls>'])(
+    '浏览器支持的全站授权 %s 仍不能作为策略白名单',
+    (origin) => {
+      expect(() => validatePolicy({ ...policy, allowedOrigins: [origin] })).toThrow()
+    },
+  )
   it('完整域名可推导授权范围，关键字或正则不推导为全网站权限', () => {
     expect(inferOrigins(policy.domain)).toEqual(policy.allowedOrigins)
     expect(inferOrigins({ mode: 'exact', pattern: 'EXAMPLE.COM' })).toEqual(['*://example.com/*'])

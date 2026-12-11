@@ -6,7 +6,7 @@
 
 For a local Agent, use [Local MCP](mcp.md): install the npm package, load the extension, create policies and a key, then place that key in the Agent's MCP configuration. The extension defaults to Local MCP without a manually started server or TAP_TOKEN. The startup instructions below cover HTTP scripts, Docker and remote servers.
 
-Source builds require Go 1.27.4+, Node.js 22.12+, npm and Python 3:
+Source builds require Go 1.27.5+, Node.js 22.12+, npm and Python 3:
 
 ```sh
 make build

@@ -56,6 +56,35 @@ describe('按策略写入 Cookie', () => {
   it('没有已授予网站权限时明确拒绝', () => {
     expect(() => prepareCookieWrite(policy, input, [])).toThrow('HOST_PERMISSION_REQUIRED')
   })
+  it.each(['*://*/*', 'https://*/*', '<all_urls>'])(
+    '浏览器全站授权 %s 支持策略内的 HostOnly 与 Domain Cookie 写入',
+    (origin) => {
+      expect(prepareCookieWrite(policy, input, [origin]).details.value).toBe(input.value)
+      expect(
+        prepareCookieWrite(policy, { ...input, domain: 'example.com' }, [origin]).details.domain,
+      ).toBe('.example.com')
+    },
+  )
+  it('全站授权仍区分 HTTP 与 HTTPS', () => {
+    const eitherScheme = { ...policy, allowedOrigins: ['*://*.example.com/*'] }
+    const plainInput = { ...input, url: 'http://app.example.com/' }
+    expect(() => prepareCookieWrite(eitherScheme, input, ['http://*/*'])).toThrow(
+      'HOST_PERMISSION_REQUIRED',
+    )
+    expect(() => prepareCookieWrite(eitherScheme, plainInput, ['https://*/*'])).toThrow(
+      'HOST_PERMISSION_REQUIRED',
+    )
+    expect(prepareCookieWrite(eitherScheme, plainInput, ['http://*/*']).details.secure).toBe(false)
+  })
+  it('浏览器全站授权不能扩大精确主机策略的 Domain Cookie 写入范围', () => {
+    const restricted = { ...policy, allowedOrigins: ['https://app.example.com/*'] }
+    expect(() =>
+      prepareCookieWrite(restricted, { ...input, domain: 'example.com' }, ['*://*/*']),
+    ).toThrow('POLICY_DENIED')
+    expect(() =>
+      prepareCookieWrite(restricted, { ...input, url: 'https://other.example.com/' }, ['*://*/*']),
+    ).toThrow('POLICY_DENIED')
+  })
   it('精确主机授权不能设置影响父域及其其他子域的 Domain Cookie', () => {
     const restricted = { ...policy, allowedOrigins: ['https://app.example.com/*'] }
     expect(() =>

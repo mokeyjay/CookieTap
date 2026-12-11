@@ -1,4 +1,5 @@
-import { cookieAttributes, evaluate, validateOrigin } from './engine'
+import { cookieAttributes, evaluate } from './engine'
+import { parseHostPermission } from './host-permissions'
 import type { Cookie, Policy, SetCookieInput } from './types'
 
 export class CookieWriteError extends Error {
@@ -11,10 +12,11 @@ const fail = (code: string): never => {
 }
 
 function containsScope(origin: string, url: URL, cookie: Cookie): boolean {
-  if (!validateOrigin(origin)) return false
-  const [scheme, rest] = origin.split('://')
+  const permission = parseHostPermission(origin)
+  if (!permission) return false
+  const { scheme, host } = permission
   if (scheme !== '*' && scheme + ':' !== url.protocol) return false
-  const host = rest.slice(0, -2).toLowerCase()
+  if (host === '*') return true
   const domain = cookie.domain.replace(/^\./, '').toLowerCase()
   const includes = (name: string) =>
     host.startsWith('*.')

@@ -1,5 +1,6 @@
 import { RE2JS } from 're2js'
 import { compileJSONPath } from './jsonpath'
+import { parseHostPermission } from './host-permissions'
 import type { Cookie, JsonValue, MatchRule, Policy, PullResult } from './types'
 
 export const modes = {
@@ -48,9 +49,8 @@ export function compileMatch(rule: MatchRule, domain = false): (value: string) =
   }
 }
 export function validateOrigin(pattern: string): boolean {
-  return /^(?:https?|\*):\/\/(?:\*\.)?(?:localhost|(?:[a-z0-9-]+\.)*[a-z0-9-]+|\[::1\])\/\*$/i.test(
-    pattern,
-  )
+  const permission = parseHostPermission(pattern)
+  return !!permission && permission.host !== '*'
 }
 export function inferOrigins(rule: MatchRule): string[] {
   const host = rule.pattern.replace(/^\./, '').toLowerCase()
@@ -62,11 +62,11 @@ export function inferOrigins(rule: MatchRule): string[] {
   return []
 }
 export function coversCookie(origin: string, cookie: Cookie): boolean {
-  if (origin === '<all_urls>') return true
-  if (!validateOrigin(origin)) return false
-  const [scheme, rest] = origin.split('://')
+  const permission = parseHostPermission(origin)
+  if (!permission) return false
+  const { scheme, host } = permission
   if (scheme === 'http' && cookie.secure) return false
-  const host = rest.slice(0, -2).toLowerCase()
+  if (host === '*') return true
   const domain = cookie.domain.replace(/^\./, '').toLowerCase()
   if (host.startsWith('*.')) return domain === host.slice(2) || domain.endsWith('.' + host.slice(2))
   return host === domain || (cookie.domain.startsWith('.') && host.endsWith('.' + domain))
