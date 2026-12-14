@@ -3,7 +3,7 @@ module github.com/mokeyjay/CookieTap
 go 1.27.5
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	golang.org/x/sync v0.25.0
 	modernc.org/sqlite v1.64.0
