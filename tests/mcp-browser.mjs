@@ -494,7 +494,11 @@ try {
       updatedAt: Date.now(),
     },
   })
-  assert.equal((await second.tool('pull_cookies')).structuredContent.results.length, 0)
+  // 保存策略后 storage.onChanged 会异步再递增一次 epoch，此时正在处理的读取会被安全拒绝；
+  // 等新策略生效后，读取应成功且不再返回策略外的 Cookie。
+  await expect
+    .poll(async () => (await second.tool('pull_cookies')).structuredContent?.results?.length)
+    .toBe(0)
   assert.equal((await second.tool('set_cookie', write)).isError, true)
   assert.equal(
     (await context.cookies(fixtureURL)).find((cookie) => cookie.name === 'session').value,

@@ -2,47 +2,56 @@
 
 简体中文 | [English](en/mcp.md) · [文档目录](README.md)
 
-CookieTap 的本地 MCP 包由 Agent 宿主自动启动，通过 stdio 提供工具，并自动启动或复用本机共享中继。扩展使用 WebSocket 连接中继；策略、网站授权和 Cookie 操作都在扩展执行。多个 Agent、会话或浏览器可共用中继，每个 key 仍只绑定一个浏览器。
+把扩展生成的访问密钥填进 Agent 的 MCP 配置，就能按策略读写 Cookie。Agent 会自动启动 MCP 和本机共享中继，扩展负责网站授权、规则匹配和实际读写。多个 Agent 可以共用中继，每个密钥仍只访问自己的浏览器和策略。
 
-## 安装
+## 📦 安装
 
-npm 包名为 `cookie-tap`，安装后提供 `cookie-tap` 命令。需要 Node.js 22+ 和 npm，从 npm 官方 registry 安装：
+需要 Node.js 22+ 和 npm。包名和命令都是 `cookie-tap`，beta 版使用 `next` 通道：
 
 ```sh
-npm install -g cookie-tap
+npm install -g cookie-tap@next
 cookie-tap --version
 ```
 
-需要自行构建时，也可使用下方的源码与本地安装方式。包内提供 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，无 postinstall、运行时下载、Go 依赖或开机服务注册。浏览器扩展需要单独安装：从 GitHub Release 下载并解压扩展 ZIP，然后在 Chrome / Edge 扩展管理页开启开发者模式，加载解压后的目录。
+正式版使用 `npm install -g cookie-tap`。包内自带 macOS、Linux、Windows 的 x64 / arm64 程序，无需 Go，不在安装或运行时额外下载程序，也不注册开机服务。也可以按下面的方式从源码安装。
 
-从源码生成扩展和完整安装包：
+**浏览器扩展单独安装**：从 [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases) 下载并解压扩展 ZIP，在 Chrome / Edge 扩展管理页开启开发者模式，加载解压目录。也可从源码构建。
+
+### 从源码安装
+
+先准备[开发环境](development.md)，再执行：
 
 ```sh
+git clone https://github.com/mokeyjay/CookieTap.git
+cd CookieTap
 npm --prefix extension ci
 make build mcp
-npm install -g ./dist/cookie-tap-0.1.0.tgz
+mcp_version=$(node -p "require('./version.json').version")
+npm install -g "./dist/cookie-tap-${mcp_version}.tgz"
 ```
 
-这一步需要 [开发环境](development.md)。产物为 `dist/extension`、扩展 ZIP 和 `dist/cookie-tap-0.1.0.tgz`；文件名中的版本来自根目录 version.json，安装时使用实际版本。将扩展目录加载到 Chrome / Edge 开发者模式。
+加载生成的 `dist/extension`，即可继续配置。扩展 ZIP 和 MCP `.tgz` 也在 `dist/`，文件名版本来自根目录 `version.json`。上述命令使用 macOS / Linux 的 shell 语法。
 
-### 更新与旧包迁移
+只构建扩展时，安装前端依赖后运行 `npm --prefix extension run build` 即可，无需 Go。
 
-从 registry 安装后，通过 npm 更新到 `latest` 对应的正式版本：
+### 更新
+
+更新前关闭使用 CookieTap 的 MCP 实例，等待共享中继退出，再安装新版并重新启动 Agent。正常关闭后默认等待 30 秒；强制结束进程时还要等待租约过期。扩展需单独更新并在浏览器中重新加载。
+
+更新 beta 版：
 
 ```sh
-npm update -g cookie-tap
+npm install -g cookie-tap@next
 cookie-tap --version
 ```
 
-更新前关闭使用 CookieTap 的 MCP 实例，等待共享中继退出，再更新并重新启动 Agent。正常关闭后默认等待 30 秒；异常终止还可能需要等待租约过期。扩展需要另行更新并在浏览器扩展管理页重新加载；npm 不更新扩展。
+正式版使用 `npm update -g cookie-tap`。本地 `.tgz` 不会从 GitHub 自动更新，需手动安装新版文件，或改用 npm registry 安装。
 
-如果曾安装旧包名 `cookietap` 的本地 `.tgz`，先执行 `npm uninstall -g cookietap`，再安装 `cookie-tap`。旧 MCP 配置的 `command` 从 `cookietap-mcp` 改为 `cookie-tap`，也可从扩展重新复制配置；已有 key 继续使用。安装本地 `.tgz` 不会让 npm 从 GitHub Release 自动发现新版本；后续请改用 registry 安装，或手动安装新版 `.tgz`。
-
-## Agent 配置
+## 🔌 连接 Agent
 
 1. 扩展默认选择「本地 MCP」；原先已经配置过服务端的用户需要在「设置」手动切换。
-2. 创建策略，授予目标网站权限，再创建 key 并绑定策略。无需服务在线即可完成。
-3. 从密钥菜单「复制 MCP 配置」，或手动填写以下配置。示例 key 必须替换成扩展生成的完整值。
+2. 创建策略，授予目标网站权限，再创建密钥并绑定策略。配置时无需服务在线。
+3. 在密钥菜单选择「复制 MCP 配置」，粘贴到 Agent 的 MCP 设置。手动配置可参考下面的示例，替换为扩展生成的完整密钥。
 
 ```json
 {
@@ -58,19 +67,21 @@ cookie-tap --version
 }
 ```
 
-4. 按 MCP 宿主要求重新加载配置。宿主会启动 MCP，本机中继随后启动，扩展自动退避重连；可点「重新连接」立即尝试。
+4. 重新加载 Agent 的 MCP 配置。Agent 启动中继后，扩展会自动重连，也可点击「重新连接」。
 
-上面是采用 mcpServers 的通用 JSON 示例；具体宿主的配置格式可能不同，但命令和环境变量保持一致。GUI 应用可能没有 npm 全局命令的 PATH，必要时把 command 改成 `which cookie-tap`（Windows 使用 `where cookie-tap`）输出的绝对路径。宿主必须在浏览器所在电脑上执行 MCP；云端、SSH、容器或 WSL 内的回环地址通常不是宿主电脑，需要另行部署连接方案。
+不同 Agent 的配置格式可能不同，`command` 和环境变量保持一致即可。GUI 应用找不到全局命令时，将 `command` 改为 `which cookie-tap`（Windows 用 `where cookie-tap`）输出的绝对路径。
 
-每个 MCP 实例只使用配置中的一个 key，工具没有 key 覆盖参数。为不同 Agent 创建不同 key 即可分别控制策略、有效期和撤销。更换配置 key 后重新启动相应 MCP 实例。
+**MCP 必须运行在浏览器所在的电脑上。** 云端、SSH、容器或 WSL 的回环地址通常指向另一个环境，需要单独配置连接方案。
+
+每个 MCP 实例只使用配置中的一个密钥，工具调用不能更换它。不同 Agent 可使用不同密钥，分别管理权限和有效期。更换密钥后重启对应 MCP 实例。
 
 ## 工具
 
 | 工具 | 参数与行为 |
 | --- | --- |
-| get_status | 无参数；查询此 key 对应浏览器的在线、暂停状态 |
-| pull_cookies | 可选 policy，接受绑定策略 ID 或名称；不传则执行全部启用的绑定策略 |
-| set_cookie | policyId 或 policy 二选一，加 cookie 对象；必须是允许写入的绑定策略 |
+| `get_status` | 无参数；查看当前密钥对应浏览器的在线、暂停状态 |
+| `pull_cookies` | 可选 `policy`，填绑定策略 ID 或名称；不传则执行全部启用的绑定策略 |
+| `set_cookie` | `policyId` 或 `policy` 二选一，加 `cookie` 对象；策略须允许写入 |
 
 读取结果沿用 HTTP 的 browser + results 结构，同时返回 MCP 文本和 structuredContent。数组节点仍保存在一条结果的 value 中，不展平。Cookie 属性、字段、写入参数和策略边界见[接口文档](api.md)。
 
@@ -118,7 +129,7 @@ cookie-tap --version
 
 MCP 宿主会自行保存配置中的 key；中继只在有效租约内存中暂存它以完成双向校验，不写入控制文件或审计。Cookie 只经过当前请求。工具返回的完整 Cookie 可能进入 Agent 的模型上下文、工具记录或提供方保存的历史；需要按该宿主的数据保留设置管理。详见[隐私说明](privacy.md)。
 
-## 排错
+## 🔎 常见问题
 
 | 现象 | 处理 |
 | --- | --- |

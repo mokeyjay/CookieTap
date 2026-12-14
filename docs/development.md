@@ -25,25 +25,29 @@ make build
 make mcp
 ```
 
-可单独运行 `make docs` 检查双语对应、本地链接、锚点及 JSON 示例；此检查也包含在 make test 中。
+| 命令 | 做什么 |
+| --- | --- |
+| `make docs` | 检查中英文对应、本地链接、锚点和 JSON 示例 |
+| `make test` | 运行版本测试、Go race / vet、前端单测、类型检查及文档检查 |
+| `make build` | 整理许可、构建扩展、检查权限与 JS AST、交叉编译 Go 并生成扩展 ZIP |
+| `make mcp` | 打包含六种平台程序的 `dist/cookie-tap-<版本>.tgz`，无需运行时下载 |
+| `make release` | 依次构建服务端、扩展和 MCP，生成本版本的 `dist/SHA256SUMS` |
 
-`make test` 运行 Go race、vet、Vitest 与严格类型检查。`make build` 整理许可、构建扩展、检查生产权限及 JS AST、交叉编译 Go 并生成 ZIP。产物位于已忽略的 dist 目录。
-
-`make mcp` 生成 `dist/cookie-tap-<版本>.tgz`，包含六种平台二进制，无运行时下载。npm 包名为 `cookie-tap`，命令为 `cookie-tap`；模板仍位于 npm/cookietap，版本在构建时由根 version.json 覆盖。包配置允许发布到 npm 官方公共 registry；构建命令只生成文件，正式上传按 [npm 发布指南](npm-publishing.md)手动执行。
-
-`make release` 顺序构建服务端、扩展和 MCP，再生成 dist/SHA256SUMS；清单只包含本版本的发行文件、项目许可证与服务端第三方声明。扩展 ZIP、npm 包与 Docker 镜像也包含项目 LICENSE。
+产物都在已忽略的 `dist/`。npm 模板位于 `npm/cookietap`，包名和命令都是 `cookie-tap`，版本由根目录 `version.json` 注入。构建只生成文件，上传 npm 按[发布指南](npm-publishing.md)手动执行。各发行包附带项目许可和相应的第三方许可。
 
 ## CI 与草稿发行
 
-.github/workflows/ci.yml 仅在推送 v 开头的版本标签时执行；普通分支推送、PR 和手动操作不触发：
+[CI 工作流](../.github/workflows/ci.yml)在 PR 或推送 `v` 开头的版本标签时执行以下检查；普通分支推送和手动操作不触发：
 
 1. Go race/vet、前端单测和类型检查、双语文档检查、npm audit 与 govulncheck。
 2. 完整发行构建、隔离 Chromium 的 HTTP/MCP 联调、启动脚本与 Docker 验收。
 3. 在 Linux、macOS、Windows 安装同一份 MCP 包，验证校验值、署名许可、stdio、共享中继及自动退出。
 
-标签是 CI 的版本来源，例如 v0.0.1 或 v0.0.1-alpha.1；工作流将去掉 v 的完整版本写入构建目录的 version.json，所有构建与原生测试使用同一版本，不要求提前修改仓库中的开发版本。工作流上传 cookietap-distribution 构建产物，通过全部检查后创建草稿 GitHub Release；标签带有 - 时标记为 Pre-release，重跑时也同步该标记。维护者检查后自行公开 Release，再按 npm 发布指南上传已验证的同一份 `.tgz`；当前 CI 不自动发布 npm 或容器镜像。无需额外 Secrets，只有草稿发行任务使用 contents: write，其余任务为只读；外部 Actions 固定到提交 SHA。
+标签触发的构建以标签为版本源，例如 `v0.1.0-beta.1` 会把 `0.1.0-beta.1` 写入构建目录的 `version.json`；PR 保留仓库中的开发版本。
 
-可运行 `make mcp-smoke` 在本机复现 MCP 安装与生命周期检查。首次创建仓库后需实际运行 GitHub Actions，才能确认托管 runner 的结果。
+检查通过后上传 `cookietap-distribution` 构建产物。版本标签还会触发 GHCR 镜像发布和草稿 GitHub Release；带预发布后缀的标签会标记为 Pre-release。维护者检查后公开 Release，再手动上传已验证的同一份 npm `.tgz`。CI 不自动发布 npm。
+
+CI 使用 GitHub 自带 token，无需额外 Secrets。镜像发布任务有 `packages: write`，草稿 Release 任务有 `contents: write`，其余权限只读；外部 Actions 固定到提交 SHA。配置了检查不代表已经通过，实际结果以对应 Actions 运行记录为准。本机可用 `make mcp-smoke` 验证 MCP 安装与生命周期。
 
 ## 独立联调
 
@@ -56,7 +60,9 @@ docker build -t cookietap:local .
 node tests/docker.mjs
 ```
 
-浏览器使用临时配置和虚构 Cookie，不访问个人配置。正向测试副本只预授予回环域，另有生产清单无授权拒绝验证；覆盖实际读写、隔离、语言同步、权限、重连与生命周期。`make browser` 会重建原生测试二进制，交付前再运行 make build。启动脚本测试使用临时目录与空闲端口，容器测试自动清理临时容器和卷。Windows 当前只有交叉编译，见[验证边界](validation.md)。
+浏览器测试使用临时配置和虚构 Cookie。正向测试只预授予回环域，另用生产清单验证未授权拒绝；覆盖读写、隔离、语言同步、权限、重连与生命周期。`make browser` 会重建测试二进制，准备发行产物时需再运行 `make build`。
+
+启动脚本测试使用临时目录与空闲端口，容器测试会清理临时容器和卷。CI 配置了 Windows 原生安装检查；历史验证范围见[验证记录](validation.md)。
 
 `make mcp-browser` 额外验证真实 npm 安装与 stdio 协议、假中继抢跑认证、错误 key、策略边界、共享进程、暂停/撤销/过期、崩溃恢复、审计无值与自动退出。测试使用临时端口和状态目录，不安装全局包、不修改个人 MCP 配置。
 
@@ -79,10 +85,10 @@ Chrome 的 manifest.version 只使用三段数字部分，version_name 保留完
 
 新增文案应包含可见文本、aria-label、Tooltip、空状态、确认框和错误提示。动态数据使用占位符；用户策略、密钥名称不翻译。日期按语言格式化，HTML lang 同步，title 始终为 CookieTap。清单说明由 public/_locales/zh_CN 和 en 提供。
 
-公开文档中的每篇中文 Markdown 都需英文对应文件和顶部互链。README 只保留简介、快速开始与入口。PRD 仅保留本地中文稿，不进入 Git、Docker 或公开文档检查，也不维护英文版。第三方许可保留原文，不翻译条款。
+公开文档中的每篇中文 Markdown 都需英文对应文件和顶部互链。README 讲清用途、主要能力和快速开始，详细说明放在 `docs/`。PRD 仅保留本地中文稿，不进入 Git、Docker 或公开文档检查，也不维护英文版。第三方许可保留原文，不翻译条款。
 
 ## 生产检查
 
 scripts/verify-extension.mjs 检查版本、按需权限、资源和动态代码执行 / 远程导入。生产没有固定 host_permissions。不得把实际 Cookie、密码写入日志、审计或截图；联调只使用虚构值。
 
-scripts/licenses.mjs 收集扩展和 Go 依赖许可，随扩展、服务端及 Docker 提供。项目使用 MIT，署名为 mokeyjay；再分发须保留版权及许可声明。第三方组件保留各自条款；商店发布尚未执行。
+scripts/licenses.mjs 收集扩展和 Go 依赖许可，随扩展、服务端及 Docker 提供。项目使用 MIT，署名为 mokeyjay；再分发须保留版权及许可声明。第三方组件保留各自条款。

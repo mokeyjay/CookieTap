@@ -22,6 +22,18 @@
     "type": "git",
     "url": "https://github.com/mokeyjay/CookieTap.git"
   },
+  "homepage": "https://github.com/mokeyjay/CookieTap#readme",
+  "bugs": {
+    "url": "https://github.com/mokeyjay/CookieTap/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "cookies",
+    "browser",
+    "chrome-extension",
+    "ai-agent"
+  ],
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"

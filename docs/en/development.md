@@ -25,25 +25,29 @@ make build
 make mcp
 ```
 
-`make docs` independently checks language pairs, local links, anchors and JSON examples. It is also included in make test.
+| Command | What it does |
+| --- | --- |
+| `make docs` | Checks language pairs, local links, anchors and JSON examples |
+| `make test` | Runs version tests, Go race / vet, frontend tests, types and documentation checks |
+| `make build` | Collects notices, builds the extension, checks permissions and JS AST, cross-compiles Go and creates the extension ZIP |
+| `make mcp` | Creates `dist/cookie-tap-<version>.tgz` with six native platforms and no runtime downloads |
+| `make release` | Builds the server, extension and MCP, then generates this version's `dist/SHA256SUMS` |
 
-make test runs Go race, vet, Vitest and strict types. make build collects notices, builds the extension, verifies production permissions and JS AST, cross-compiles Go and generates the ZIP in ignored dist.
-
-make mcp generates `dist/cookie-tap-<version>.tgz` with six native platforms and no runtime downloads. The npm package is `cookie-tap`, its command is `cookie-tap`, and the template remains in npm/cookietap. Root version.json overrides the template manifest version during the build. Publishing to the public npm registry is enabled in the package configuration; building only generates files. Follow [npm publishing](npm-publishing.md) to upload manually.
-
-make release builds the server, extension and MCP sequentially, then generates dist/SHA256SUMS. The manifest includes only this version's distribution files, project license and server notices. The extension ZIP, npm package and Docker image also include LICENSE.
+Outputs go to ignored `dist/`. The npm template is in `npm/cookietap`; its package and command are both `cookie-tap`, with the version injected from root `version.json`. Builds only create files; follow [npm publishing](npm-publishing.md) to upload manually. Distribution packages include the project license and relevant third-party notices.
 
 ## CI and draft releases
 
-.github/workflows/ci.yml runs only when a v-prefixed version tag is pushed. Branch pushes, PRs and manual actions do not trigger it:
+The [CI workflow](../../.github/workflows/ci.yml) runs these checks for PRs and v-prefixed version tags. Ordinary branch pushes and manual actions do not trigger it:
 
 1. Go race/vet, frontend tests/types, bilingual documentation, npm audit and govulncheck.
 2. Full distribution builds, isolated Chromium HTTP/MCP integration, startup and Docker acceptance.
 3. Installation of the same MCP package on Linux, macOS and Windows, checking its checksum, attribution/license, stdio, shared relay and automatic shutdown.
 
-Tags such as v0.0.1 and v0.0.1-alpha.1 are the CI version source. The workflow writes the complete version without v into the build checkout's version.json, so builds and native tests agree without changing the committed development version first. It uploads cookietap-distribution and creates a draft GitHub Release after all checks pass. Tags containing - mark the draft as a Pre-release, including on reruns. Maintainers review and publish the Release, then upload the same verified `.tgz` following the npm publishing guide. CI does not automatically publish npm packages or container images. No additional Secrets are required. Only the draft release job has contents: write; other jobs are read-only. External Actions are pinned to commit SHAs.
+Tag builds use the tag as the version source: `v0.1.0-beta.1` writes `0.1.0-beta.1` into the build checkout's `version.json`. PR builds keep the committed development version.
 
-Run make mcp-smoke locally to reproduce package installation and lifecycle checks. An actual GitHub Actions run is required after repository creation to confirm hosted runner results.
+Successful checks upload `cookietap-distribution`. Version tags also trigger GHCR image publishing and a draft GitHub Release; prerelease tags mark the draft as a Pre-release. Maintainers review and publish the Release, then manually upload the same verified npm `.tgz`. CI does not publish to npm automatically.
+
+CI uses GitHub's built-in token without extra Secrets. The image job has `packages: write`, the draft Release job has `contents: write`, and other permissions are read-only. External Actions are pinned to commit SHAs. Configured checks are not proof of passing; use the matching Actions run as evidence. Run `make mcp-smoke` locally to check MCP installation and lifecycle.
 
 ## Isolated integration tests
 
@@ -56,7 +60,9 @@ docker build -t cookietap:local .
 node tests/docker.mjs
 ```
 
-Browser tests use temporary profiles and fictional Cookies, never personal profiles. Positive copies pregrant loopback only; a production manifest without pregrants verifies denial. Coverage includes real reads/writes, isolation, language sync, permissions, reconnect and lifecycle. make browser rebuilds the native test binary; run make build again for final artifacts. Startup tests use temporary directories/free ports, and container tests remove their temporary containers/volumes. Windows has cross-compilation only; see [Validation](validation.md).
+Browser tests use temporary profiles and fictional Cookies. Positive copies pregrant loopback only; the production manifest verifies denial without permissions. Coverage includes reads/writes, isolation, language sync, permissions, reconnect and lifecycle. `make browser` rebuilds the test binary; run `make build` again when preparing release artifacts.
+
+Startup tests use temporary directories and free ports. Container tests clean up temporary containers and volumes. CI includes native Windows installation checks; see [Validation](validation.md) for historical verification scope.
 
 make mcp-browser additionally checks real npm installation, stdio, a fake relay racing authentication, wrong keys, policy boundaries, shared processes, pause/revocation/expiry, crash recovery, value-free audit and idle exit. It uses temporary ports/state and never installs globally or edits personal MCP configuration.
 
@@ -79,10 +85,10 @@ extension/src/lib/i18n.ts uses Chinese messages as keys for English translations
 
 Cover text, aria-labels, tooltips, empty states, confirmations and errors. Use placeholders; preserve user-defined policy/key names. Dates follow locale, HTML lang updates and title remains CookieTap. Manifest metadata uses public/_locales/zh_CN and en.
 
-Public Chinese documentation needs English counterparts and reciprocal language links. README contains introduction, quick start and entries only. The PRD remains a local Chinese file, excluded from Git, Docker and public documentation checks, with no English version maintained. Keep third-party legal terms in their original wording.
+Public Chinese documentation needs English counterparts and reciprocal language links. README explains the purpose, main features and quick start; detailed instructions belong in `docs/`. The PRD remains a local Chinese file, excluded from Git, Docker and public documentation checks, with no English version maintained. Keep third-party legal terms in their original wording.
 
 ## Production checks
 
 scripts/verify-extension.mjs checks version, optional permissions, resources, dynamic execution and remote imports. Production has no fixed host_permissions. Never put real Cookies/tokens in logs, audit or screenshots; use fictional fixtures.
 
-scripts/licenses.mjs collects frontend/Go dependency notices for extension, server and Docker. CookieTap uses MIT with attribution to mokeyjay; redistribution must retain the copyright and permission notice. Third-party components retain their own terms. Store publishing has not been performed.
+scripts/licenses.mjs collects frontend/Go dependency notices for extension, server and Docker. CookieTap uses MIT with attribution to mokeyjay; redistribution must retain the copyright and permission notice. Third-party components retain their own terms.

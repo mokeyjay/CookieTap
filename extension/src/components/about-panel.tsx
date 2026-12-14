@@ -1,5 +1,5 @@
 import { t } from '@/lib/i18n'
-import { FileText } from 'lucide-react'
+import { ExternalLink, FileText } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -82,12 +82,24 @@ export function AboutPanel({
             ))}
           </TableBody>
         </Table>
-        <Button variant="outline" asChild>
-          <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">
-            <FileText />
-            {t('第三方许可')}
-          </a>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <a
+              href="https://github.com/mokeyjay/CookieTap"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink />
+              {t('开源仓库')}
+            </a>
+          </Button>
+          <Button variant="outline" asChild>
+            <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">
+              <FileText />
+              {t('第三方许可')}
+            </a>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )

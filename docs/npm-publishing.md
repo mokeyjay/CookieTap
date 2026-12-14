@@ -88,7 +88,6 @@ cookie-tap --version
 | `EPRIVATE` | 检查模板和最终包的 `private` 字段，修正后重新构建 |
 | `E403` 或权限不足 | 核对账号、包名归属和双因素认证；同名版本已存在时改用新版本 |
 | 找不到 `cookie-tap` | 检查 npm 全局命令目录是否在 PATH 中，GUI 宿主可使用命令绝对路径 |
-| 从旧包 `cookietap` 迁移 | 先卸载旧名全局包，再安装 `cookie-tap`；旧 MCP 配置的 `command` 改为 `cookie-tap` |
 | 代理或 TLS 连接失败 | 检查终端代理和 npm 网络配置，先用 `npm ping --registry=https://registry.npmjs.org/` 验证连接 |
 
 ## 后续自动发布

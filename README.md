@@ -1,35 +1,63 @@
+<p align="center"><img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" /></p>
+
 # CookieTap
 
-<p><img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" /></p>
+**把浏览器里的 Cookie，按你的规则交给 Agent。**
+
+[![CI](https://github.com/mokeyjay/CookieTap/actions/workflows/ci.yml/badge.svg)](https://github.com/mokeyjay/CookieTap/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Chrome / Edge](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-4285F4)](docs/user-guide.md)
+[![MCP](https://img.shields.io/badge/MCP-ready-8A2BE2)](docs/mcp.md)
 
 简体中文 | [English](README.en.md)
 
-面向开发者和 AI Agent 的实时 Cookie 网关。通过本地 MCP 包自动启动中继，扩展按策略读写 Cookie；Agent 在 MCP 配置中填写访问密钥，权限始终限定在其绑定的浏览器和策略。支持 Chrome / Edge、中英文界面，同时保留 HTTP 与远程部署。
+CookieTap 让开发脚本和 AI Agent 按需读写浏览器 Cookie，省去手动复制。你在扩展里选好网站和匹配规则，再把访问密钥交给 Agent；每个密钥只访问它绑定的浏览器和策略。
 
-## 快速开始
+## ✨ 能做什么
 
-npm 包名和运行命令统一为 `cookie-tap`。准备 Node.js 22+ 和 npm，然后运行：
+- **接入 Agent**：提供 MCP 工具，也支持 HTTP API 和远程部署。
+- **按规则取值**：按域名、名称、路径等筛选，支持正则、解码和 JSONPath。
+- **自己掌握权限**：网站按需授权，策略默认只读；密钥可单独过期、禁用或撤销。
+- **本机自动连接**：Agent 启动 MCP 时自动启动共享中继，多个会话可以共用。支持 Chrome / Edge 和中英文界面。
+
+## 🚀 快速开始
+
+### 1. 安装 MCP 程序
+
+准备 Node.js 22+ 和 npm。beta 版使用 `next` 通道：
 
 ```sh
-npm install -g cookie-tap
+npm install -g cookie-tap@next
 cookie-tap --version
 ```
 
-1. 从 GitHub Release 下载并解压扩展 ZIP；在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，加载解压后的目录。npm 包只提供 MCP 程序，扩展需要单独安装。
-2. 保持默认「本地 MCP」连接方式，在「策略」新建策略并授权网站，在「密钥」创建 key。
-3. 从密钥菜单「复制 MCP 配置」，添加到 Agent 的 MCP 设置中，或手动设置 `command: cookie-tap` 和环境变量 `COOKIETAP_KEY`。
-4. Agent 宿主启动 MCP 后，扩展自动校验相同 key 并连接，无需手动启动服务或填写 `TAP_TOKEN`。
+正式版安装使用 `npm install -g cookie-tap`，也可按 [MCP 指南从源码安装](docs/mcp.md#从源码安装)。安装包自带 macOS、Linux、Windows 的 x64 / arm64 程序，无需 Go。
 
-npm 包包含 macOS、Linux、Windows 的 x64 / arm64 六种原生程序，不需要 Go。也可按 [MCP 指南](docs/mcp.md)从源码生成并安装本地 `.tgz`。后续使用 `npm update -g cookie-tap` 更新，并关闭旧 MCP、等待中继退出后重新启动 Agent。本地默认端口 17877。HTTP / Docker / 远程场景使用 `./start.sh`，并在扩展切换「HTTP / 远程服务」。
+### 2. 安装扩展并创建密钥
 
-## 文档
+从 [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases) 下载并解压扩展 ZIP，或[从源码构建扩展](docs/mcp.md#从源码安装)。在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，加载解压或构建后的目录。
 
-- [使用手册](docs/user-guide.md)：安装、策略、密钥、日志、语言、关于页与排错。
-- [MCP 指南](docs/mcp.md)：本地安装、Agent 配置、工具、自动连接与共享中继。
-- [接口文档](docs/api.md)：读取、写入、状态、认证、字段和错误码。
-- [部署指南](docs/deployment.md)：单文件、Docker、端口、环境变量与密码轮换。
-- [开发指南](docs/development.md)：构建、测试、版本、图标和国际化。
-- [npm 发布指南](docs/npm-publishing.md)：首次发布、版本、预发布与发布后验证。
-- [隐私说明](docs/privacy.md) · [完整文档目录](docs/README.md)
+保持默认「本地 MCP」模式，在「策略」新建规则并授权网站，然后在「密钥」创建访问密钥。**扩展需要单独安装，npm 包只提供 MCP 程序。**
 
-本项目使用 [MIT 许可证](LICENSE)，Copyright (c) 2026 mokeyjay。允许使用、修改、商用和再分发，须保留版权及许可声明；第三方组件继续遵守各自的许可证。
+### 3. 连接 Agent
+
+在密钥菜单选择「复制 MCP 配置」，粘贴到 Agent 的 MCP 设置并重新加载。Agent 会启动本机中继，扩展自动连接，无需手动启动服务或填写 `TAP_TOKEN`。
+
+手动配置、工具说明和升级步骤见 [MCP 指南](docs/mcp.md)。需要用 curl、Docker 或远程服务？见[部署指南](docs/deployment.md)。
+
+## 📚 文档
+
+| 想做什么 | 看这里 |
+| --- | --- |
+| 配置策略、密钥，排查使用问题 | [使用手册](docs/user-guide.md) |
+| 给 Agent 配置 MCP | [MCP 指南](docs/mcp.md) |
+| 用 HTTP API 或部署服务 | [接口文档](docs/api.md) · [部署指南](docs/deployment.md) |
+| 参与开发或发布 | [开发指南](docs/development.md) · [npm 发布指南](docs/npm-publishing.md) |
+| 了解数据和权限 | [隐私说明](docs/privacy.md) · [安全策略](SECURITY.md) |
+
+[完整文档目录](docs/README.md) · [反馈问题](https://github.com/mokeyjay/CookieTap/issues)
+
+## 📄 许可证
+
+[MIT](LICENSE) © 2026 mokeyjay。可使用、修改、商用和再分发，请保留版权与许可声明。第三方组件遵循各自的许可证。

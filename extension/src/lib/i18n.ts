@@ -151,6 +151,7 @@ const english: Record<string, string> = {
   重新连接: 'Reconnect',
   语言: 'Language',
   第三方许可: 'Third-party notices',
+  开源仓库: 'Source repository',
   连接状态: 'Connection',
   读取状态: 'Cookie access',
   可用: 'Available',

@@ -88,7 +88,6 @@ If a network interruption leaves publication uncertain, check whether that versi
 | `EPRIVATE` | Check `private` in the template and final package, fix it and rebuild |
 | `E403` or permission denied | Check account, package ownership and two-factor authentication; use a new version if it already exists |
 | `cookie-tap` not found | Check that npm's global command directory is on PATH; GUI hosts may use the absolute command path |
-| Migration from old `cookietap` package | Uninstall the old global package before installing `cookie-tap`; set `command` to `cookie-tap` in old MCP configuration |
 | Proxy or TLS failures | Check terminal proxy and npm network configuration; test with `npm ping --registry=https://registry.npmjs.org/` |
 
 ## Future automated publishing

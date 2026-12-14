@@ -2,47 +2,56 @@
 
 [简体中文](../mcp.md) | English · [Documentation](README.md)
 
-The Agent host launches CookieTap over stdio. The package starts or reuses a shared local relay, while the browser extension connects through WebSocket and enforces policies, site access and Cookie operations. Several Agents, sessions and browsers can share one relay; each key still belongs to one browser.
+Add an extension-generated access key to your Agent's MCP configuration to read and write Cookies under your policies. The Agent starts MCP and a shared local relay automatically; the extension handles site permissions, matching and actual Cookie access. Agents can share the relay, while each key stays scoped to its browser and policies.
 
-## Install
+## 📦 Install
 
-The npm package is `cookie-tap`, which installs the `cookie-tap` command. Node.js 22+ and npm are required. Install from the public npm registry:
+You need Node.js 22+ and npm. The package and command are both `cookie-tap`. Beta releases use the `next` channel:
 
 ```sh
-npm install -g cookie-tap
+npm install -g cookie-tap@next
 cookie-tap --version
 ```
 
-You can also build and install locally as described below. The package includes macOS, Linux and Windows executables for x64 and arm64, with no postinstall script, runtime download, Go requirement or system service registration. Install the browser extension separately: download and extract its ZIP from a GitHub Release, enable developer mode in Chrome / Edge, then load the extracted directory.
+For stable releases, use `npm install -g cookie-tap`. Packages include macOS, Linux and Windows executables for x64 / arm64. They need no Go installation, extra downloads during installation or runtime, or system service registration. You can also install from source below.
 
-Build the extension and complete package from source:
+**Install the extension separately**: download and extract its ZIP from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), enable developer mode in Chrome / Edge and load the extracted directory. You can also build it from source.
+
+### Install from source
+
+Set up the [development environment](development.md), then run:
 
 ```sh
+git clone https://github.com/mokeyjay/CookieTap.git
+cd CookieTap
 npm --prefix extension ci
 make build mcp
-npm install -g ./dist/cookie-tap-0.1.0.tgz
+mcp_version=$(node -p "require('./version.json').version")
+npm install -g "./dist/cookie-tap-${mcp_version}.tgz"
 ```
 
-This requires the [development environment](development.md). Outputs include `dist/extension`, its ZIP and `dist/cookie-tap-0.1.0.tgz`. The filename version comes from root version.json; use the actual generated version when installing. Load the extension directory using Chrome / Edge developer mode.
+Load the generated `dist/extension` to continue. The extension ZIP and MCP `.tgz` are also in `dist/`; their version comes from root `version.json`. These commands use macOS / Linux shell syntax.
 
-### Updates and migration
+To build only the extension, install its dependencies and run `npm --prefix extension run build`. No Go installation is needed.
 
-After installing from the registry, update to the stable version selected by `latest`:
+### Updates
+
+Close MCP instances using CookieTap and wait for the shared relay to exit before updating and restarting the Agent. Normal shutdown waits 30 seconds by default; killed processes also need their lease to expire. Update and reload the extension separately.
+
+To update the beta version:
 
 ```sh
-npm update -g cookie-tap
+npm install -g cookie-tap@next
 cookie-tap --version
 ```
 
-Close MCP instances using CookieTap and wait for the shared relay to exit before updating and restarting the Agent. Normal shutdown waits 30 seconds by default; abnormal termination may also need the lease to expire. Update the extension separately and reload it on the browser's extensions page; npm does not update it.
+For stable releases, use `npm update -g cookie-tap`. Local `.tgz` installs do not update from GitHub automatically; install a new tarball manually or switch to the npm registry.
 
-If you previously installed a local `.tgz` named `cookietap`, run `npm uninstall -g cookietap` before installing `cookie-tap`. Change `command` from `cookietap-mcp` to `cookie-tap` in old MCP configurations, or copy fresh configuration from the extension; reuse existing keys. Installing a local `.tgz` does not make npm discover new GitHub Releases; switch to a registry install for future updates or install newer tarballs manually.
-
-## Agent configuration
+## 🔌 Connect your Agent
 
 1. New extension settings default to **Local MCP**. Existing configured servers retain their mode; switch manually in Settings.
 2. Create a policy, grant site access and create a key bound to it. No online service is needed for configuration.
-3. Choose **Copy MCP configuration** in the key menu, or configure this example manually. Replace the placeholder with the complete generated key.
+3. Choose **Copy MCP configuration** in the key menu and paste it into your Agent's MCP settings. For manual setup, use the example below and replace the placeholder with the complete generated key.
 
 ```json
 {
@@ -58,9 +67,11 @@ If you previously installed a local `.tgz` named `cookietap`, run `npm uninstall
 }
 ```
 
-4. Reload the configuration as required by the host. It starts MCP and the relay, and the extension reconnects automatically with backoff. **Reconnect** triggers an immediate attempt.
+4. Reload the Agent's MCP configuration. The Agent starts the relay and the extension reconnects automatically. Choose **Reconnect** to try immediately.
 
-The JSON example uses mcpServers; host formats vary, while the command and environment remain the same. GUI applications may not inherit npm's global PATH. If necessary, replace command with the absolute path printed by `which cookie-tap` (`where cookie-tap` on Windows). MCP must execute on the browser's computer. A cloud, SSH, container or WSL loopback address usually belongs to a different environment and needs a separately designed connection.
+Agent configuration formats vary; keep the same `command` and environment variables. If a GUI application cannot find the command, use the absolute path from `which cookie-tap` (`where cookie-tap` on Windows).
+
+**MCP must run on the browser's computer.** Cloud, SSH, container and WSL loopback addresses usually point to another environment and need a separate connection setup.
 
 Each MCP instance uses exactly one configured key; tools cannot override it. Use separate keys for different Agents to control policies, expiry and revocation independently. Restart an MCP instance after changing its configured key.
 
@@ -68,9 +79,9 @@ Each MCP instance uses exactly one configured key; tools cannot override it. Use
 
 | Tool | Inputs and behavior |
 | --- | --- |
-| get_status | No input; online and paused state of this key's browser |
-| pull_cookies | Optional policy, accepting a bound policy ID or name; omission runs all enabled bound policies |
-| set_cookie | Exactly one of policyId / policy, plus a cookie object; requires explicit write permission |
+| `get_status` | No input; online and paused state of this key's browser |
+| `pull_cookies` | Optional `policy`: a bound policy ID or name; omission runs all enabled bound policies |
+| `set_cookie` | Exactly one of `policyId` / `policy`, plus a `cookie` object; requires write permission |
 
 Reads preserve the HTTP browser + results envelope, returned as both text and structuredContent. An array node stays inside a single result's value. See the [API reference](api.md) for Cookie attributes, fields, write inputs and policy boundaries.
 
@@ -118,7 +129,7 @@ The OS chooses the user config root: `~/Library/Application Support` on macOS, u
 
 The host persists its configured key. The relay temporarily holds plaintext keys in active lease memory for mutual authentication, never in the control file or audit. Cookies exist only during current requests. Complete returned Cookies may enter the Agent's model context, tool records or provider history; manage retention in that host. See [Privacy](privacy.md).
 
-## Troubleshooting
+## 🔎 Troubleshooting
 
 | Symptom | Action |
 | --- | --- |
