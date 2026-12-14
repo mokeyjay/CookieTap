@@ -1,7 +1,9 @@
 package audit
 
 import (
+	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -68,5 +70,46 @@ func TestKeyNameFilterAndBrowserIsolation(t *testing.T) {
 				t.Fatal(page, err)
 			}
 		})
+	}
+}
+
+func TestDatabaseFilesAreOwnerOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不使用 Unix 权限位")
+	}
+	dir := t.TempDir()
+	created := filepath.Join(dir, "new.db")
+	store, err := Open(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Add(Log{BrowserID: "b", Status: "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{created, created + "-wal", created + "-shm"} {
+		info, err := os.Stat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode := info.Mode().Perm(); mode != 0o600 {
+			t.Fatalf("%s 权限为 %o，应为 600", filepath.Base(name), mode)
+		}
+	}
+	store.Close()
+
+	existing := filepath.Join(dir, "existing.db")
+	if err := os.WriteFile(existing, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(existing, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	if info, _ := os.Stat(existing); info.Mode().Perm() != 0o600 {
+		t.Fatalf("已有审计库权限为 %o，应收紧为 600", info.Mode().Perm())
 	}
 }

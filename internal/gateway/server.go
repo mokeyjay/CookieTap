@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/url"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -128,8 +128,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/healthz" && r.Method == "GET" {
 		if origin := r.Header.Get("Origin"); origin != "" {
-			u, err := url.Parse(origin)
-			if err != nil || u.Scheme != "chrome-extension" || u.Hostname() == "" || u.Port() != "" {
+			if !ExtensionOrigin(origin) {
 				writeError(w, problem(403, "ORIGIN_DENIED", "不允许网页探测服务"))
 				return
 			}
@@ -169,6 +168,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, problem(404, "NOT_FOUND", "接口不存在"))
 	}
 }
+
+var extensionOriginPattern = regexp.MustCompile(`^chrome-extension://[a-p]{32}$`)
+
+// ExtensionOrigin 判断 Origin 是否为 Chrome / Edge 扩展：扩展 ID 固定为 32 位 a-p，
+// 不允许路径、端口、用户信息或查询串。网关与本机中继共用此规则。
+func ExtensionOrigin(origin string) bool { return extensionOriginPattern.MatchString(origin) }
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -181,8 +187,7 @@ func validHash(v string) bool {
 }
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if o := r.Header.Get("Origin"); o != "" {
-		u, err := url.Parse(o)
-		if err != nil || u.Scheme != "chrome-extension" || u.Hostname() == "" || u.Port() != "" {
+		if !ExtensionOrigin(o) {
 			writeError(w, problem(403, "ORIGIN_DENIED", "只接受浏览器扩展连接"))
 			return
 		}

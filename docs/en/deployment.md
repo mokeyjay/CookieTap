@@ -41,12 +41,13 @@ Direct startup keeps audit in memory by default. For SQLite, its parent director
 | --- | --- | --- |
 | TAP_TOKEN | Required | Shared server token for extensions, separate from access keys |
 | TAP_LISTEN | 127.0.0.1:8787 | HTTP / WS listen address |
+| TAP_ALLOWED_HOSTS | Empty | Allowed Host names, comma-separated without ports; `*` disables the check. When empty, loopback listeners accept only localhost / 127.0.0.1 / ::1 and other listeners are unrestricted |
 | TAP_AUDIT_DB | Empty | SQLite path; empty keeps the latest 2000 audit entries in memory |
 | TAP_GRACE_WINDOW | 3s | Grace from disconnect time |
 | TAP_PULL_TIMEOUT | 5s | Extension response timeout, also used for writes |
 | TAP_HEALTH_ADDRESS | 127.0.0.1:8787 | Healthcheck command target |
 
-CLI supports --listen, --port / -p, --audit-db, --grace-window and --pull-timeout. Grace is 0–1 minute; timeout is positive and at most 1 minute. COOKIETAP_DATA_DIR belongs to the script only. An explicit TAP_TOKEN overrides the script's saved file.
+CLI supports --listen, --port / -p, --allowed-hosts, --audit-db, --grace-window and --pull-timeout. Grace is 0–1 minute; timeout is positive and at most 1 minute. COOKIETAP_DATA_DIR belongs to the script only. An explicit TAP_TOKEN overrides the script's saved file.
 
 ## 🐳 Docker / Compose
 
@@ -74,7 +75,7 @@ You can keep the server on loopback and handle TLS at a reverse proxy. Expose HT
 | `/ws/client` | WebSocket Upgrade; idle timeout longer than the 20-second heartbeat |
 | `/api/v1/` | Preserve `Authorization`, disable caching and avoid logging sensitive request or response bodies |
 
-Cookie/status APIs reject webpage Origins; do not strip the header at a proxy to bypass this. Audit records the direct TCP peer without trusting arbitrary X-Forwarded-For; proxy logs can capture the original client. Changing the container listen port also requires TAP_HEALTH_ADDRESS and port-mapping updates.
+The server validates Host to block DNS rebinding. If your proxy forwards the external domain unchanged (Caddy does by default), add it to TAP_ALLOWED_HOSTS, for example `TAP_ALLOWED_HOSTS=tap.example.com`; otherwise requests return `403 HOST_DENIED`. For Compose, set the same variable in `.env`. Cookie/status APIs reject webpage Origins; do not strip the header at a proxy to bypass this. Audit records the direct TCP peer without trusting arbitrary X-Forwarded-For; proxy logs can capture the original client. Changing the container listen port also requires TAP_HEALTH_ADDRESS and port-mapping updates.
 
 ## Rotate the token
 

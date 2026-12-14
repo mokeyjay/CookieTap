@@ -41,12 +41,13 @@ TAP_TOKEN='替换为生成的接入密码' ./dist/cookietap --port 8787
 | --- | --- | --- |
 | TAP_TOKEN | 必填 | 所有扩展共用的接入密码，与访问密钥不同 |
 | TAP_LISTEN | 127.0.0.1:8787 | HTTP / WS 监听地址 |
+| TAP_ALLOWED_HOSTS | 留空 | 允许的 Host，逗号分隔、不含端口；`*` 表示不限制。留空时回环监听只接受 localhost / 127.0.0.1 / ::1，其他监听地址不限制 |
 | TAP_AUDIT_DB | 留空 | SQLite 路径；空值为最近 2000 条内存审计 |
 | TAP_GRACE_WINDOW | 3s | 从断线时刻起算的闪断窗口 |
 | TAP_PULL_TIMEOUT | 5s | 扩展响应超时，也用于写入 |
 | TAP_HEALTH_ADDRESS | 127.0.0.1:8787 | healthcheck 命令探测地址 |
 
-CLI 支持 `--listen`、`--port` / `-p`、`--audit-db`、`--grace-window`、`--pull-timeout`。闪断窗口允许 0–1 分钟；超时大于 0 且不超过 1 分钟。`COOKIETAP_DATA_DIR` 仅属于启动脚本；脚本的 TAP_TOKEN 环境变量优先于密码文件。
+CLI 支持 `--listen`、`--port` / `-p`、`--allowed-hosts`、`--audit-db`、`--grace-window`、`--pull-timeout`。闪断窗口允许 0–1 分钟；超时大于 0 且不超过 1 分钟。`COOKIETAP_DATA_DIR` 仅属于启动脚本；脚本的 TAP_TOKEN 环境变量优先于密码文件。
 
 ## 🐳 Docker / Compose
 
@@ -74,7 +75,7 @@ cp .env.example .env
 | `/ws/client` | 支持 WebSocket Upgrade，空闲超时大于 20 秒心跳间隔 |
 | `/api/v1/` | 保留 `Authorization`，禁用缓存，不记录敏感请求或响应体 |
 
-Cookie / 状态接口拒绝网页 Origin，不应由代理移除该 Header 来绕过限制。审计 IP 是直连 TCP 对端，不自动信任 X-Forwarded-For，原始调用方可由代理日志补充。容器内更换监听端口后，同步更新 TAP_HEALTH_ADDRESS 和端口映射。
+服务端校验 Host 以防 DNS rebinding。代理若原样转发外部域名（如 Caddy 默认行为），需将该域名加入 TAP_ALLOWED_HOSTS，例如 `TAP_ALLOWED_HOSTS=tap.example.com`，否则请求返回 `403 HOST_DENIED`；Compose 部署在 `.env` 中设置同名变量。Cookie / 状态接口拒绝网页 Origin，不应由代理移除该 Header 来绕过限制。审计 IP 是直连 TCP 对端，不自动信任 X-Forwarded-For，原始调用方可由代理日志补充。容器内更换监听端口后，同步更新 TAP_HEALTH_ADDRESS 和端口映射。
 
 ## 轮换接入密码
 

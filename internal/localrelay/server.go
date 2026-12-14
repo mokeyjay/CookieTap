@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -167,7 +166,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// 扩展仅探测公开元数据；不返回密钥、控制凭证或客户端列表。
 		w.Header().Set("Content-Type", "application/json")
 		if origin := r.Header.Get("Origin"); origin != "" {
-			if !strings.HasPrefix(origin, "chrome-extension://") || strings.ContainsAny(strings.TrimPrefix(origin, "chrome-extension://"), "/:?#") {
+			if !gateway.ExtensionOrigin(origin) {
 				http.Error(w, "Origin denied", http.StatusForbidden)
 				return
 			}

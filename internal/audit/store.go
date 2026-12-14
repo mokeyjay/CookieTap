@@ -3,6 +3,9 @@ package audit
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +52,9 @@ func Open(path string) (*Store, error) {
 	if path == "" {
 		return s, nil
 	}
+	if err := restrictFile(path); err != nil {
+		return nil, err
+	}
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
@@ -63,6 +69,26 @@ CREATE INDEX IF NOT EXISTS audit_browser_time ON audit(browser_id,timestamp DESC
 	}
 	s.db = db
 	return s, nil
+}
+
+// restrictFile 让审计库仅所有者可读写。SQLite 的 -wal / -shm 文件沿用主库权限，
+// 因此只需在打开前创建或收紧主库文件；已有文件收紧失败（如非所有者）时不阻止启动。
+func restrictFile(path string) error {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err == nil {
+		return file.Close()
+	}
+	if !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode().IsRegular() && info.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(path, info.Mode().Perm()&0o700)
+	}
+	return nil
 }
 func (s *Store) Close() error {
 	if s.db != nil {

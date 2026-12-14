@@ -130,6 +130,11 @@ func TestHealthCORSDoesNotExposeCookieAPIs(t *testing.T) {
 		{"/healthz", "", 200},
 		{"/healthz", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", 200},
 		{"/healthz", "https://evil.test", 403},
+		{"/healthz", "chrome-extension://abcdefghijklmnopabcdefghijklmnop/x", 403},
+		{"/healthz", "chrome-extension://abcdefghijklmnopabcdefghijklmnop?x", 403},
+		{"/healthz", "chrome-extension://user@abcdefghijklmnopabcdefghijklmnop", 403},
+		{"/healthz", "chrome-extension://short", 403},
+		{"/healthz", "chrome-extension://", 403},
 		{"/api/v1/pull", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", 403},
 		{"/api/v1/set", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", 403},
 	} {

@@ -65,6 +65,7 @@ func run() error {
 	flags.StringVar(&port, "port", "", "监听端口（1–65535，覆盖 listen 中的端口）")
 	flags.StringVar(&port, "p", "", "监听端口的简写")
 	dbPath := flags.String("audit-db", env("TAP_AUDIT_DB", ""), "SQLite 审计文件；留空使用内存")
+	hostsFlag := flags.String("allowed-hosts", env("TAP_ALLOWED_HOSTS", ""), "允许的 Host，逗号分隔；* 表示不限制；留空时回环监听只接受回环 Host")
 	grace, err := time.ParseDuration(env("TAP_GRACE_WINDOW", "3s"))
 	if err != nil {
 		return fmt.Errorf("TAP_GRACE_WINDOW 无效")
@@ -92,6 +93,10 @@ func run() error {
 	if *graceFlag < 0 || *graceFlag > time.Minute || *timeoutFlag <= 0 || *timeoutFlag > time.Minute {
 		return fmt.Errorf("超时配置应在 0 至 1 分钟范围内，pull-timeout 必须大于 0")
 	}
+	hosts, err := allowedHosts(*listen, *hostsFlag)
+	if err != nil {
+		return err
+	}
 	store, err := audit.Open(*dbPath)
 	if err != nil {
 		return fmt.Errorf("审计存储初始化失败")
@@ -102,7 +107,7 @@ func run() error {
 		return err
 	}
 	defer app.Close()
-	server := &http.Server{Addr: *listen, Handler: app, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: *graceFlag + *timeoutFlag + 10*time.Second, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10}
+	server := &http.Server{Addr: *listen, Handler: hostGuard(hosts, app), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: *graceFlag + *timeoutFlag + 10*time.Second, IdleTimeout: 75 * time.Second, MaxHeaderBytes: 16 << 10}
 	// 先确认监听成功，再打印启动日志，避免占用端口时误报已启动。
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {

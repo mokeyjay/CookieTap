@@ -207,3 +207,32 @@ func TestLeaseRenewalReleaseAndShutdownRace(t *testing.T) {
 		t.Fatal("中继退出过程中不能接受新租约")
 	}
 }
+
+func TestHealthOriginMatchesGateway(t *testing.T) {
+	s, _ := fixture(t)
+	for _, test := range []struct {
+		origin string
+		status int
+	}{
+		{"", http.StatusOK},
+		{"chrome-extension://abcdefghijklmnopabcdefghijklmnop", http.StatusOK},
+		{"chrome-extension://", http.StatusForbidden},
+		{"chrome-extension://short", http.StatusForbidden},
+		{"chrome-extension://user@abcdefghijklmnopabcdefghijklmnop", http.StatusForbidden},
+		{"chrome-extension://abcdefghijklmnopabcdefghijklmnop/x", http.StatusForbidden},
+		{"https://evil.example", http.StatusForbidden},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "http://"+s.control.Address+"/healthz", nil)
+		if test.origin != "" {
+			r.Header.Set("Origin", test.origin)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != test.status || w.Code != http.StatusOK && w.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Fatal(test.origin, w.Code, w.Header().Get("Access-Control-Allow-Origin"))
+		}
+		if test.status == http.StatusOK && test.origin != "" && w.Header().Get("Access-Control-Allow-Origin") != test.origin {
+			t.Fatal("扩展就绪检查缺少 CORS 许可", test.origin)
+		}
+	}
+}
