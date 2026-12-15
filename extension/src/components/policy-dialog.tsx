@@ -121,7 +121,7 @@ export function PolicyDialog({
       setPending(true)
       const accepted = await permission
       await rpc('policy.save', { policy })
-      await onSaved(accepted ? t('策略已保存') : t('已保存，域名尚未授权'))
+      await onSaved(accepted ? t('策略已保存') : t('策略已保存，网站尚未授权'))
     } catch (error) {
       setError(errorText(error))
     } finally {
@@ -156,7 +156,7 @@ export function PolicyDialog({
         showCloseButton={!pending}
       >
         <DialogHeader>
-          <DialogTitle>{editing ? t('编辑读取策略') : t('新建读取策略')}</DialogTitle>
+          <DialogTitle>{editing ? t('编辑策略') : t('新建策略')}</DialogTitle>
         </DialogHeader>
         <form onSubmit={save} className="space-y-5">
           <Field>
@@ -187,7 +187,7 @@ export function PolicyDialog({
               <RuleEditor label={t('Cookie 名称')} rule={cookieName} onChange={setCookieName} />
               <Field>
                 <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor="policy-origins">{t('允许读取的域名范围')}</FieldLabel>
+                  <FieldLabel htmlFor="policy-origins">{t('授权网站范围')}</FieldLabel>
                   {manualOrigins && (
                     <Button
                       type="button"
@@ -201,7 +201,7 @@ export function PolicyDialog({
                 </div>
                 <Textarea
                   id="policy-origins"
-                  aria-label={t('允许读取的域名范围')}
+                  aria-label={t('授权网站范围')}
                   value={origins}
                   onChange={(event) => {
                     setManualOrigins(true)

@@ -1,6 +1,6 @@
 {
   "extensionName": { "message": "CookieTap" },
   "extensionDescription": {
-    "message": "Provide browser Cookies to developers and AI agents on demand using local policies, without caching or automatic sync."
+    "message": "Share browser Cookies with AI agents and scripts on demand under your local rules — no caching or auto-sync"
   }
 }

@@ -62,7 +62,7 @@ export function serverAddress(input: string): string {
   try {
     url = new URL(input.trim())
   } catch {
-    throw new Error('服务端地址无效，请使用 http(s):// 或 ws(s):// 地址')
+    throw new Error('服务端地址无效，请使用 http(s):// 或 ws(s)://')
   }
   if (
     !['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) ||
@@ -72,10 +72,10 @@ export function serverAddress(input: string): string {
     url.hash ||
     !['/', '/ws/client', ''].includes(url.pathname)
   )
-    throw new Error('请填写服务端根地址，不要包含账号、参数或其他路径')
+    throw new Error('请填写服务端根地址，不要包含账号、参数或额外路径')
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
   if (!local && !['https:', 'wss:'].includes(url.protocol))
-    throw new Error('远程服务端必须使用 HTTPS / WSS 加密连接')
+    throw new Error('远程服务端必须使用 HTTPS 或 WSS')
   url.protocol = url.protocol === 'https:' || url.protocol === 'wss:' ? 'wss:' : 'ws:'
   url.pathname = '/ws/client'
   return url.toString()
@@ -120,7 +120,7 @@ export async function saveKey(key: AccessKey): Promise<void> {
     new Set(key.policyIds).size !== key.policyIds.length ||
     key.policyIds.some((id) => !current.policies.some((p) => p.id === id))
   )
-    throw new Error('密钥信息无效，请填写名称并绑定 1–64 条现有策略')
+    throw new Error('请填写密钥名称，并绑定 1–64 条现有策略')
   if (
     key.expiresAt !== undefined &&
     (!Number.isFinite(key.expiresAt) ||

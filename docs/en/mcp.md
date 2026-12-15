@@ -1,57 +1,34 @@
-# Local MCP guide
+# Local MCP Guide
 
 [简体中文](../mcp.md) | English · [Documentation](README.md)
 
-Add an extension-generated access key to your Agent's MCP configuration to read and write Cookies under your policies. The Agent starts MCP and a shared local relay automatically; the extension handles site permissions, matching and actual Cookie access. Agents can share the relay, while each key stays scoped to its browser and policies.
+To let local AI Agents such as Cursor or Claude Code read and write browser Cookies directly, use **Local MCP**: install `cookie-tap` and the browser extension, paste the config into your Agent, and you're ready.
 
-## 📦 Install
+## Installation
 
-You need Node.js 22+ and npm. The package and command are both `cookie-tap`. Beta releases use the `next` channel:
+### 1. Install the MCP CLI
+
+Requires Node.js 22+:
 
 ```sh
-npm install -g cookie-tap@next
+npm install -g cookie-tap
 cookie-tap --version
 ```
 
-For stable releases, use `npm install -g cookie-tap`. Packages include macOS, Linux and Windows executables for x64 / arm64. They need no Go installation, extra downloads during installation or runtime, or system service registration. You can also install from source below.
+### 2. Install the Browser Extension
 
-**Install the extension separately**: download and extract its ZIP from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), enable developer mode in Chrome / Edge and load the extracted directory. You can also build it from source.
+- **Recommended**: Install from the **[Chrome Web Store](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)** (works on both Chrome and Edge, with automatic updates)
+- **Manual install**: Download and unzip the extension archive from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), enable **Developer mode** at `chrome://extensions` or `edge://extensions`, and click **Load unpacked** on the extracted folder
 
-### Install from source
+---
 
-Set up the [development environment](development.md), then run:
+## Connect Your Agent
 
-```sh
-git clone https://github.com/mokeyjay/CookieTap.git
-cd CookieTap
-npm --prefix extension ci
-make build mcp
-mcp_version=$(node -p "require('./version.json').version")
-npm install -g "./dist/cookie-tap-${mcp_version}.tgz"
-```
+1. Open the extension and make sure **Settings → Connection mode** is set to **Local MCP** (default for fresh installs; switch manually if you previously used an HTTP server)
+2. Create a policy with site access under **Policies**, then create an access key bound to it under **Keys**
+3. Open the key's action menu, click **Copy MCP configuration**, paste it into your Agent's MCP settings, and reload
 
-Load the generated `dist/extension` to continue. The extension ZIP and MCP `.tgz` are also in `dist/`; their version comes from root `version.json`. These commands use macOS / Linux shell syntax.
-
-To build only the extension, install its dependencies and run `npm --prefix extension run build`. No Go installation is needed.
-
-### Updates
-
-Close MCP instances using CookieTap and wait for the shared relay to exit before updating and restarting the Agent. Normal shutdown waits 30 seconds by default; killed processes also need their lease to expire. Update and reload the extension separately.
-
-To update the beta version:
-
-```sh
-npm install -g cookie-tap@next
-cookie-tap --version
-```
-
-For stable releases, use `npm update -g cookie-tap`. Local `.tgz` installs do not update from GitHub automatically; install a new tarball manually or switch to the npm registry.
-
-## 🔌 Connect your Agent
-
-1. New extension settings default to **Local MCP**. Existing configured servers retain their mode; switch manually in Settings.
-2. Create a policy, grant site access and create a key bound to it. No online service is needed for configuration.
-3. Choose **Copy MCP configuration** in the key menu and paste it into your Agent's MCP settings. For manual setup, use the example below and replace the placeholder with the complete generated key.
+For manual configuration, use this format:
 
 ```json
 {
@@ -67,31 +44,35 @@ For stable releases, use `npm update -g cookie-tap`. Local `.tgz` installs do no
 }
 ```
 
-4. Reload the Agent's MCP configuration. The Agent starts the relay and the extension reconnects automatically. Choose **Reconnect** to try immediately.
+Once your Agent reloads MCP, the extension connects automatically within seconds (or click **Reconnect** in Settings right away).
 
-Agent configuration formats vary; keep the same `command` and environment variables. If a GUI application cannot find the command, use the absolute path from `which cookie-tap` (`where cookie-tap` on Windows).
+> [!TIP]
+> Desktop GUI apps sometimes don't inherit your shell `PATH`. If your client can't find `cookie-tap`, replace `command` with the full path from `which cookie-tap` (`where cookie-tap` on Windows).
 
-**MCP must run on the browser's computer.** Cloud, SSH, container and WSL loopback addresses usually point to another environment and need a separate connection setup.
+> [!IMPORTANT]
+> **MCP must run on the same computer as your browser.**
+> Cloud Agents, SSH sessions, containers, and WSL usually have separate loopback networks. For those setups, use the HTTP / remote service mode in [Deployment](deployment.md).
 
-Each MCP instance uses exactly one configured key; tools cannot override it. Use separate keys for different Agents to control policies, expiry and revocation independently. Restart an MCP instance after changing its configured key.
+**Using multiple Agents:**
+Each MCP instance is locked to the single key in its config — tool calls cannot switch keys or widen scope. Give each Agent its own key so you can manage policies, expiry, and revocation independently. Restart the MCP instance after changing its key.
 
-## Tools
+---
 
-| Tool | Inputs and behavior |
+## Available MCP Tools
+
+| Tool | Parameters & behavior |
 | --- | --- |
-| `get_status` | No input; online and paused state of this key's browser |
-| `pull_cookies` | Optional `policy`: a bound policy ID or name; omission runs all enabled bound policies |
-| `set_cookie` | Exactly one of `policyId` / `policy`, plus a `cookie` object; requires write permission |
+| `get_status` | No arguments. Returns online and paused status for the key's browser |
+| `pull_cookies` | Optional `policy` (bound policy ID or name). Omit to run all enabled bound policies |
+| `set_cookie` | Either `policyId` or `policy`, plus a `cookie` object. Requires write permission on that policy |
 
-Reads preserve the HTTP browser + results envelope, returned as both text and structuredContent. An array node stays inside a single result's value. See the [API reference](api.md) for Cookie attributes, fields, write inputs and policy boundaries.
-
-Read example:
+**Read example:**
 
 ```json
-{"policy":"REPLACE_WITH_POLICY_ID_OR_NAME"}
+{"policy": "REPLACE_WITH_POLICY_ID_OR_NAME"}
 ```
 
-Write example:
+**Write example:**
 
 ```json
 {
@@ -104,39 +85,62 @@ Write example:
 }
 ```
 
-Enabled state, expiry, revocation, policy matching, site permissions and pause apply to all calls. Writes are never automatically retried. After SET_STATUS_UNKNOWN, read to confirm the actual state first.
+Read results use the same `browser` + `results` structure as the HTTP API (returned as both text and structured content). Array nodes stay intact inside a single result's `value`. See the [API reference](api.md) for full Cookie attributes, write fields, and limits.
 
-## Connection and lifecycle
+> [!WARNING]
+> Writes are never retried automatically. If `set_cookie` returns `SET_STATUS_UNKNOWN`, the browser may have already saved the Cookie — call `pull_cookies` first to verify before retrying.
 
-- The host uses stdio. stdout contains MCP messages only; startup errors use stderr.
-- The relay binds only to `127.0.0.1:17877`, validates the fixed Host and rejects webpage requests to Cookie APIs. The extension and relay prove possession of the same key through a random HMAC-SHA256 challenge with separate roles. The extension never sends the plaintext key. No separate TAP_TOKEN or pairing code is needed.
-- Each key registration separately proves key possession. Every read/write is signed with its target key and bound to the current connection, complete request body, timestamp and unique request ID. The extension rejects unsigned, cross-key, cross-connection and repeated requests, so a low-privilege key cannot call another key.
-- Each MCP process reads the relay identity from a private control file and holds a time-limited memory lease. Control endpoints reject every Origin header and never disclose their credential to the extension.
-- MCP processes share the relay. Closing its original starter leaves other clients connected. A surviving MCP can restart a crashed relay on a tool call or heartbeat.
-- After the last normal disconnect, the relay exits after 30 seconds. A killed client first waits up to 20 seconds for lease expiry, then the idle countdown. The extension waits for the next Agent launch and reconnects.
-- A different version does not replace an active relay automatically. Close all old MCP instances, wait for relay exit, then launch the update.
+---
 
-## Environment
+## How It Connects & Shuts Down
+
+- **One shared local relay**: Multiple Agents share a single local relay (listening on `127.0.0.1:17877` by default). Closing the first Agent doesn't drop other active sessions, and if the relay ever crashes, a running session restarts it automatically on the next call.
+- **Mutual key verification**: The extension and local relay mutually verify possession of your access key without sending the plaintext key over the wire. Every read/write request is individually signed for its target key, so a low-privilege key cannot impersonate another key.
+- **Automatic idle exit**: Once all MCP sessions close normally, the relay shuts down automatically after 30 seconds of idle time — no permanent background daemon left behind.
+- **Version isolation**: Before upgrading, close all active MCP sessions and let the old relay exit first.
+
+> [!NOTE]
+> Your Agent host stores `COOKIETAP_KEY` in its MCP config. The relay holds it in memory only while active and never writes keys or Cookie values to disk or audit logs. Keep in mind that Cookies returned to an Agent may enter model context and conversation history — manage retention in your Agent host. See [Privacy](privacy.md).
+
+---
+
+## Upgrading
+
+1. Close all Agents using CookieTap and wait for the local relay to exit (30 seconds by default)
+2. Upgrade and verify the version:
+
+```sh
+npm update -g cookie-tap
+cookie-tap --version
+```
+
+3. Restart your Agent. Extensions installed from the Chrome Web Store update automatically; manually loaded builds need to be replaced and reloaded on the extensions page.
+
+---
+
+## Environment Variables
+
+Defaults work for almost everyone, but you can override them in your MCP `env` block:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| COOKIETAP_KEY | Required | Complete ct_… access key from the extension, supplied in host configuration |
-| COOKIETAP_RELAY_PORT | 17877 | Local port; also update the extension's Local relay port |
-| COOKIETAP_STATE_DIR | User config directory / CookieTap / mcp | Private control file and SQLite audit directory |
-| COOKIETAP_IDLE_TIMEOUT | 30s | No-client shutdown delay, within 1s–1h |
+| `COOKIETAP_KEY` | Required | Complete `ct_…` access key from the extension |
+| `COOKIETAP_RELAY_PORT` | `17877` | Local relay port (update **Local relay port** in extension Settings to match) |
+| `COOKIETAP_STATE_DIR` | OS user config dir / `CookieTap/mcp` | Directory for relay state file and SQLite audit log |
+| `COOKIETAP_IDLE_TIMEOUT` | `30s` | Wait time before exiting after the last client closes (`1s`–`1h`) |
 
-The OS chooses the user config root: `~/Library/Application Support` on macOS, usually `~/.config` on Linux, `%AppData%` on Windows. Control files are `relay-PORT.json` and audit databases `audit-PORT.db`. POSIX directory permissions are 700, control files 600. Do not log or share their contents.
+The default config directory depends on your OS: `~/Library/Application Support` on macOS, usually `~/.config` on Linux, and `%AppData%` on Windows. Permissions are locked down to your user account — don't paste state files into logs or share them.
 
-The host persists its configured key. The relay temporarily holds plaintext keys in active lease memory for mutual authentication, never in the control file or audit. Cookies exist only during current requests. Complete returned Cookies may enter the Agent's model context, tool records or provider history; manage retention in that host. See [Privacy](privacy.md).
+---
 
-## 🔎 Troubleshooting
+## Troubleshooting
 
-| Symptom | Action |
+| Symptom | Fix |
 | --- | --- |
-| Waiting for Agent | Check that MCP is enabled, its executable path and startup errors; try Reconnect |
-| MCP key does not match / INVALID_KEY | Use an enabled, unexpired key from this profile with bound policies; allow initial registration to finish |
-| Occupied port | Update both COOKIETAP_RELAY_PORT and the extension port; other services are never terminated |
-| Another version running | Close old hosts/sessions and wait for automatic relay exit |
-| Tool error | Follow the returned code; MCP preserves the same boundaries as HTTP |
+| Stuck on "Waiting for Agent" | Check that CookieTap MCP is enabled in your host, the command path is valid, and there are no startup errors; then click **Reconnect** |
+| "MCP key mismatch" or `INVALID_KEY` | Confirm the key belongs to this browser profile, is enabled, unexpired, and bound to a policy; wait a few seconds for initial registration |
+| Port already in use | Change both `COOKIETAP_RELAY_PORT` and the extension's **Local relay port** |
+| Another version is running | Close all old Agent sessions and wait for the previous relay to exit |
+| Tool call fails | Check the returned error code — MCP enforces the exact same policy and permission rules as HTTP |
 
-For HTTP, Docker and remote use, follow [Deployment](deployment.md) and select **HTTP / remote service**, providing the URL and TAP_TOKEN.
+> Prefer building from source? See [Build from source](build-from-source.md).

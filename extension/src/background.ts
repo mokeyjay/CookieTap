@@ -49,7 +49,7 @@ const status = async (value: RuntimeStatus) => {
   await chrome.action.setBadgeBackgroundColor({ color: '#42623a' })
 }
 function send(message: unknown, socket = ws) {
-  if (socket?.readyState !== WebSocket.OPEN) throw new Error('浏览器尚未连接服务端')
+  if (socket?.readyState !== WebSocket.OPEN) throw new Error('尚未连接服务端')
   socket.send(JSON.stringify(message))
 }
 function failQueries() {
@@ -120,7 +120,7 @@ function scheduleRetry() {
 }
 function reconcile() {
   currentSync = currentSync.then(sync).catch(async () => {
-    await status({ state: 'error', registered: 0, message: '连接配置或服务端通信异常，请检查设置' })
+    await status({ state: 'error', registered: 0, message: '连接异常，请检查设置或服务状态' })
     scheduleRetry()
   })
 }
@@ -145,7 +145,7 @@ async function sync() {
     clearInterval(heartbeat)
   }
   if (!local && (!config.serverUrl || !config.token)) {
-    await status({ state: 'unconfigured', registered: 0, message: '请先连接你的 CookieTap 服务端' })
+    await status({ state: 'unconfigured', registered: 0, message: '请先配置服务端连接' })
     return
   }
   if (authFailed) return
@@ -155,7 +155,7 @@ async function sync() {
   }
   if (ws?.readyState === WebSocket.CONNECTING) return
   const checking = epoch
-  await status({ state: 'connecting', registered: 0, message: '正在检查服务端…' })
+  await status({ state: 'connecting', registered: 0, message: '正在检查服务…' })
   let reached = false
   try {
     const response = await fetch(httpAddress(address) + '/healthz', {
@@ -178,10 +178,10 @@ async function sync() {
       state: reached ? 'error' : 'offline',
       registered: 0,
       message: reached
-        ? '目标地址不是兼容的 CookieTap 服务，请检查地址、端口和版本；正在重试…'
+        ? '目标地址不是兼容的 CookieTap 服务，请检查地址、端口和版本，正在重试…'
         : local
           ? '等待 Agent 启动 CookieTap MCP'
-          : '无法连接服务端，请检查地址、端口和服务是否已启动；正在重试…',
+          : '无法连接服务端，请检查地址、端口和服务是否已启动，正在重试…',
     })
     scheduleRetry()
     return
@@ -204,7 +204,7 @@ async function sync() {
   let localAuthError = false
   let authTimedOut = false
   // 必须先同步安装 WS 回调；本地握手可能早于异步 storage 写入完成。
-  void status({ state: 'connecting', registered: 0, message: '正在连接服务端…' })
+  void status({ state: 'connecting', registered: 0, message: '正在连接…' })
   const authTimeout = setTimeout(() => {
     if (ws === socket && socket.readyState !== WebSocket.CLOSED) {
       authTimedOut = true
@@ -246,7 +246,7 @@ async function sync() {
       void status({
         state: 'auth_error',
         registered: 0,
-        message: 'TAP_TOKEN 错误或已失效，请检查后重新连接',
+        message: 'TAP_TOKEN 错误或已失效，请检查后重连',
       })
     }
     if (!authFailed) {
@@ -254,12 +254,12 @@ async function sync() {
         state: 'offline',
         registered: 0,
         message: localAuthError
-          ? 'MCP 密钥未匹配，请确认 Agent 配置了本浏览器中启用的 key'
+          ? 'MCP 密钥未匹配，请确认 Agent 配置了本浏览器中已启用的密钥'
           : authTimedOut
-            ? '服务端认证超时，请检查服务端地址和版本；正在重试…'
+            ? '认证超时，请检查服务端地址和版本，正在重试…'
             : authenticated
-              ? '服务端连接已断开，正在重试…'
-              : '无法连接服务端，请检查地址、端口和服务是否已启动；正在重试…',
+              ? '连接已断开，正在重试…'
+              : '无法连接服务端，请检查地址、端口和服务是否已启动，正在重试…',
       })
       scheduleRetry()
     }
@@ -318,7 +318,7 @@ async function sync() {
       await status({
         state: 'auth_error',
         registered: 0,
-        message: 'TAP_TOKEN 错误或已失效，请检查后重新连接',
+        message: 'TAP_TOKEN 错误或已失效，请检查后重连',
       })
       active.close()
       return
@@ -398,8 +398,8 @@ async function sync() {
         state: errors.length ? 'error' : 'online',
         registered: message.acceptedKeyHashes?.length ?? 0,
         message: errors.length
-          ? '密钥注册失败，请检查绑定或重复密钥'
-          : '浏览器已连接，等待按需拉取',
+          ? '密钥注册失败，请检查策略绑定或重复密钥'
+          : '已连接，等待调用',
         lastConnected: Date.now(),
       })
       return
@@ -417,7 +417,7 @@ async function sync() {
       if (pending) {
         clearTimeout(pending.timer)
         queries.delete(message.reqId)
-        if (message.error) pending.reject(new Error('审计日志查询失败'))
+        if (message.error) pending.reject(new Error('日志查询失败'))
         else pending.resolve(message)
       }
       return
@@ -543,7 +543,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           localPort < 1 ||
           localPort > 65535
         )
-          throw new Error('连接信息无效')
+          throw new Error('连接配置无效')
         if (mode === 'server') {
           serverAddress(config.serverUrl)
           if (!config.token?.trim()) throw new Error('请填写 TAP_TOKEN')
@@ -554,7 +554,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           typeof config.token !== 'string' ||
           config.token.length > 1024
         )
-          throw new Error('连接信息无效')
+          throw new Error('连接配置无效')
         epoch++
         authFailed = false
         fingerprint = ''

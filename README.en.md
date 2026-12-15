@@ -1,63 +1,69 @@
-<p align="center"><img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" /></p>
+<div align="center">
+
+<img src="docs/assets/logo.png" width="96" height="96" alt="CookieTap Logo" />
 
 # CookieTap
 
-**Give your Agent browser Cookies, on your terms.**
+**Give your Agent browser Cookies, on your terms**
 
 [![CI](https://github.com/mokeyjay/CookieTap/actions/workflows/ci.yml/badge.svg)](https://github.com/mokeyjay/CookieTap/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![Chrome / Edge](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-4285F4)](docs/en/user-guide.md)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Chrome%20%7C%20Edge-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)
 [![MCP](https://img.shields.io/badge/MCP-ready-8A2BE2)](docs/en/mcp.md)
 
 [简体中文](README.md) | English
 
-CookieTap lets developer scripts and AI Agents read and write browser Cookies on demand, saving you from copying them by hand. Choose sites and matching rules in the extension, then give your Agent an access key. Each key can access only its browser and bound policies.
+</div>
+
+Stop digging through DevTools to copy Cookies every time your script or AI Agent needs to call an authenticated API.
+
+Install the CookieTap browser extension, define which sites and Cookies to expose, and hand your Agent a scoped access key. Cookies are read live on demand — never cached or synced — and you can pause or revoke access anytime.
 
 ## ✨ Features
 
-- **Connect your Agent** through MCP tools, HTTP APIs or a remote server.
-- **Pick the values you need** with domain, name and path filters, regex, decoding and JSONPath.
-- **Control access** with site permissions, read-only policies by default, and keys you can expire, disable or revoke independently.
-- **Connect automatically** when your Agent starts MCP. Multiple sessions share a local relay. Supports Chrome / Edge and Chinese / English UI.
+- 🤖 **Built for AI Agents**: Native MCP support out of the box, plus an HTTP API for scripts
+- 🎯 **Granular matching**: Filter by domain, path, name, or value, with regex, decoding, and JSONPath extraction
+- 🔒 **You stay in control**: On-demand site permissions, read-only by default, expirable keys, and one-click pause or revocation
+- ⚡ **Zero-setup local relay**: Starts automatically with your Agent and shares one relay across sessions
+- 🌐 **Clean & transparent**: Works on Chrome / Edge with English & Chinese UI and request audit logs (no Cookie values stored)
 
-## 🚀 Quick start
+## 🚀 Quick Start
 
-### 1. Install MCP
+### 1. Install the MCP CLI
 
-You need Node.js 22+ and npm. Beta releases use the `next` channel:
+Requires Node.js 22+:
 
 ```sh
-npm install -g cookie-tap@next
+npm install -g cookie-tap
 cookie-tap --version
 ```
 
-For stable releases, use `npm install -g cookie-tap`. You can also [install from source](docs/en/mcp.md#install-from-source). Packages include macOS, Linux and Windows executables for x64 / arm64; no Go installation is needed.
+### 2. Install the browser extension & create a key
 
-### 2. Install the extension and create a key
-
-Download and extract the extension ZIP from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), or [build it from source](docs/en/mcp.md#install-from-source). Enable developer mode at `chrome://extensions` or `edge://extensions` and load the extracted or built directory.
-
-Keep **Local MCP** selected, create a policy, grant site access and create an access key under **Keys**. **Install the extension separately; the npm package provides MCP only.** To switch the UI to English, open 设置 → 语言 → English.
+1. Install the extension from the **[Chrome Web Store](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)** (works on both Chrome and Edge)
+2. Open the extension dashboard (to switch to English: `设置` → `语言` → `English`), create a policy under **Policies**, and grant access to your target site
+3. Create an access key under **Keys** and bind it to your policy
 
 ### 3. Connect your Agent
 
-Choose **Copy MCP configuration** from the key menu, paste it into your Agent's MCP settings and reload. The Agent starts the local relay and the extension connects automatically. No manual server startup or `TAP_TOKEN` is needed.
+Open the key's action menu, click **Copy MCP configuration**, paste it into your Agent's MCP settings (Cursor, Claude Code, etc.), and reload — the extension connects automatically.
 
-See the [MCP guide](docs/en/mcp.md) for manual configuration, tools and updates. For curl, Docker or remote servers, see [Deployment](docs/en/deployment.md).
+> 💡 Need the HTTP API, a standalone binary, or Docker? Check out the [API reference](docs/en/api.md) and [Deployment guide](docs/en/deployment.md).
 
 ## 📚 Documentation
 
-| What you want to do | Where to go |
+| What you want to do | Read this |
 | --- | --- |
-| Set up policies and keys, or troubleshoot | [User guide](docs/en/user-guide.md) |
-| Configure MCP for your Agent | [MCP guide](docs/en/mcp.md) |
-| Call HTTP APIs or deploy a server | [API reference](docs/en/api.md) · [Deployment](docs/en/deployment.md) |
-| Contribute or publish a release | [Development](docs/en/development.md) · [npm publishing](docs/en/npm-publishing.md) |
-| Understand data handling and permissions | [Privacy](docs/en/privacy.md) · [Security policy](SECURITY.md) |
+| Configure policies, JSONPath, writes, or troubleshoot | [User guide](docs/en/user-guide.md) |
+| Manual MCP setup, available tools, and upgrades | [MCP guide](docs/en/mcp.md) |
+| Read & write Cookies over HTTP | [API reference](docs/en/api.md) |
+| Run prebuilt binaries, Docker, or remote access | [Deployment](docs/en/deployment.md) |
+| Understand data storage and browser permissions | [Privacy](docs/en/privacy.md) · [Security policy](SECURITY.md) |
+| Contribute or build from source | [Development](docs/en/development.md) · [Build from source](docs/en/build-from-source.md) |
 
-[All documentation](docs/en/README.md) · [Report an issue](https://github.com/mokeyjay/CookieTap/issues)
+👉 [Browse all docs](docs/en/README.md) · [Report an issue](https://github.com/mokeyjay/CookieTap/issues)
 
 ## 📄 License
 
-[MIT](LICENSE) © 2026 mokeyjay. Use, modify, sell and redistribute with the copyright and permission notice included. Third-party components retain their own licenses.
+[MIT](LICENSE) © 2026 mokeyjay

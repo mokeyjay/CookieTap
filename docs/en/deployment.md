@@ -1,55 +1,44 @@
-# Deployment
+# Deployment Guide
 
 [简体中文](../deployment.md) | English · [Documentation](README.md)
 
-Use this guide for HTTP gateways, Docker and remote servers. Select **HTTP / remote service** in the extension and enter the server URL and `TAP_TOKEN`. For an Agent on the browser's computer, use [Local MCP](mcp.md) to let the Agent manage the service automatically.
+Deploy the CookieTap HTTP server when you want to call CookieTap from scripts, run it in Docker, or access your browser's Cookies from another machine. Once running, switch the extension to **HTTP / remote service** under **Settings** and enter the server URL and `TAP_TOKEN`.
 
-## 🚀 Start with the script
+> [!TIP]
+> If your AI Agent and browser are on the same machine, [Local MCP](mcp.md) is much simpler.
 
-Go is required. The script compiles one binary and defaults to `127.0.0.1:8787`:
+---
 
-```sh
-./start.sh
-./start.sh --port 8788
-```
+## Option 1: Prebuilt Binary (Recommended)
 
-Update the extension URL after changing the port. `./start.sh 8788`, `--port=8788` and `-p 8788` are also accepted. Valid ports are 1–65535; the option changes the port in `--listen` while keeping its host.
-
-The script generates a token on first run and reuses it later. Set `COOKIETAP_DATA_DIR` to change the default directory:
-
-| File | Purpose |
-| --- | --- |
-| `.local/tap-token` | Server token, with file mode 600 |
-| `.local/cookietap` | Server executable |
-| `.local/audit.db` | SQLite audit records |
-
-Press Ctrl+C to stop. For occupied ports, use `lsof -nP -iTCP:8787 -sTCP:LISTEN` to find the process. The script reports startup only after binding and does not terminate other processes.
-
-## Run a standalone binary
+Download the single-file `cookietap` binary for your platform from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), generate a `TAP_TOKEN`, and start:
 
 ```sh
-make build
-./dist/cookietap token
-TAP_TOKEN='REPLACE_WITH_GENERATED_TOKEN' ./dist/cookietap --port 8787
+./cookietap token
+TAP_TOKEN='REPLACE_WITH_GENERATED_TOKEN' ./cookietap --port 8787
 ```
 
-For the server alone, run `CGO_ENABLED=0 go build -o cookietap ./cmd/cookietap`; Node.js is not needed, nor is a version file at runtime. `make build` also produces macOS ARM64, Linux AMD64 / ARM64 and Windows AMD64 executables, plus the extension ZIP.
+By default, audit logs stay in memory (latest 2000 entries). Pass `--audit-db` or set `TAP_AUDIT_DB` to persist them to SQLite (its parent directory must exist and be writable).
 
-Direct startup keeps audit in memory by default. For SQLite, its parent directory must exist and be writable.
+### Configuration Reference
 
-| Environment | Default | Purpose |
+Every option can be set via an environment variable or matching CLI flag (`--listen`, `--port` / `-p`, `--allowed-hosts`, `--audit-db`, `--grace-window`, `--pull-timeout`):
+
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| TAP_TOKEN | Required | Shared server token for extensions, separate from access keys |
-| TAP_LISTEN | 127.0.0.1:8787 | HTTP / WS listen address |
-| TAP_ALLOWED_HOSTS | Empty | Allowed Host names, comma-separated without ports; `*` disables the check. When empty, loopback listeners accept only localhost / 127.0.0.1 / ::1 and other listeners are unrestricted |
-| TAP_AUDIT_DB | Empty | SQLite path; empty keeps the latest 2000 audit entries in memory |
-| TAP_GRACE_WINDOW | 3s | Grace from disconnect time |
-| TAP_PULL_TIMEOUT | 5s | Extension response timeout, also used for writes |
-| TAP_HEALTH_ADDRESS | 127.0.0.1:8787 | Healthcheck command target |
+| `TAP_TOKEN` | Required | Shared password for extensions connecting to the server (separate from access keys) |
+| `TAP_LISTEN` | `127.0.0.1:8787` | Listen address and port |
+| `TAP_ALLOWED_HOSTS` | Empty | Allowed Host names, comma-separated without ports (`*` disables checks). When empty on loopback, only `localhost` / `127.0.0.1` / `::1` are accepted |
+| `TAP_AUDIT_DB` | Empty | SQLite file path; leave empty for in-memory audit (max 2000 entries) |
+| `TAP_GRACE_WINDOW` | `3s` | Reconnect grace period after browser disconnect (`0`–`1m`) |
+| `TAP_PULL_TIMEOUT` | `5s` | Extension read/write response timeout (`> 0` and `≤ 1m`) |
+| `TAP_HEALTH_ADDRESS` | `127.0.0.1:8787` | Target address for `cookietap healthcheck` |
 
-CLI supports --listen, --port / -p, --allowed-hosts, --audit-db, --grace-window and --pull-timeout. Grace is 0–1 minute; timeout is positive and at most 1 minute. COOKIETAP_DATA_DIR belongs to the script only. An explicit TAP_TOKEN overrides the script's saved file.
+---
 
-## 🐳 Docker / Compose
+## Option 2: Docker / Compose
+
+Prebuilt images are published to `ghcr.io/mokeyjay/cookietap` on release tags (stable releases carry `latest` + version; prereleases carry version tags). You can also run with the included `Dockerfile` and `compose.yml`:
 
 ```sh
 docker build -t cookietap:local .
@@ -57,38 +46,56 @@ docker run --rm cookietap:local token
 cp .env.example .env
 ```
 
-Set TAP_TOKEN in `.env`, then run `docker compose up -d`. View status with `docker compose logs -f`.
-
-`compose.yml` publishes `127.0.0.1:8787`. The scratch image contains one binary, runs as UID/GID 65532 with a read-only root, and stores audit in named volume audit at `/data/audit.db`. Change the host side of the mapping for another port, e.g. `127.0.0.1:8788:8787`; use that host port in the extension.
-
-Release tags trigger CI to publish images to `ghcr.io/mokeyjay/cookietap`. Stable releases carry `latest` and a version tag; prereleases carry only a version tag. Choose an already published tag when pulling.
-
-Normal `docker compose down` retains the volume; `down -v` deletes audit data. Stop the service or use a consistent SQLite backup, rather than copying only the main file while writes are active.
-
-## Remote access
-
-You can keep the server on loopback and handle TLS at a reverse proxy. Expose HTTPS / WSS and set the external HTTPS root URL in the extension. Forward these paths:
-
-| Path | Requirements |
-| --- | --- |
-| `/healthz` | Unauthenticated readiness check; omitting it prevents the extension from connecting |
-| `/ws/client` | WebSocket Upgrade; idle timeout longer than the 20-second heartbeat |
-| `/api/v1/` | Preserve `Authorization`, disable caching and avoid logging sensitive request or response bodies |
-
-The server validates Host to block DNS rebinding. If your proxy forwards the external domain unchanged (Caddy does by default), add it to TAP_ALLOWED_HOSTS, for example `TAP_ALLOWED_HOSTS=tap.example.com`; otherwise requests return `403 HOST_DENIED`. For Compose, set the same variable in `.env`. Cookie/status APIs reject webpage Origins; do not strip the header at a proxy to bypass this. Audit records the direct TCP peer without trusting arbitrary X-Forwarded-For; proxy logs can capture the original client. Changing the container listen port also requires TAP_HEALTH_ADDRESS and port-mapping updates.
-
-## Rotate the token
-
-Stop a script-managed server first:
+Paste the generated token into `.env` as `TAP_TOKEN`, then start:
 
 ```sh
-.local/cookietap token > .local/tap-token
-chmod 600 .local/tap-token
-./start.sh
+docker compose up -d
+docker compose logs -f
 ```
 
-Adjust custom directory paths. For a binary, generate a token, update environment and restart. For Compose update `.env` and run `docker compose up -d --force-recreate`. The token command alone only generates a candidate; it does not change a running process.
+**Container highlights:**
 
-After rotation, update the server token in each browser and reconnect. Existing policies and still-valid access keys remain usable. SQLite history survives; memory audit ends with the process.
+- Publishes `127.0.0.1:8787` by default, running as non-root (`65532:65532`) with a read-only root filesystem
+- Persists audit logs in the `audit` named volume at `/data/audit.db` (`docker compose down` keeps data; `down -v` deletes it)
+- To change the host port, edit the left side of the port mapping (e.g. `127.0.0.1:8788:8787`); if changing the container listen port, update `TAP_HEALTH_ADDRESS` too
 
-Server restarts clear connections and key routes. APIs may return `401 INVALID_KEY` until the extension registers again.
+> [!TIP]
+> Stop the service or use SQLite's online backup before backing up `audit.db` — avoid copying the file while writes are active.
+
+---
+
+## Remote Access & Reverse Proxy
+
+For remote access, keep the server listening on `127.0.0.1:8787` behind Nginx or Caddy for TLS, then enter your external `https://...` root URL in the extension.
+
+Forward these three routes:
+
+| Route | Requirements |
+| --- | --- |
+| `/healthz` | Unauthenticated readiness check (the extension needs this to connect) |
+| `/ws/client` | WebSocket Upgrade enabled; idle timeout longer than the 20s heartbeat |
+| `/api/v1/` | Preserve `Authorization`, disable caching, and avoid logging sensitive bodies |
+
+> [!WARNING]
+> **Seeing `403 HOST_DENIED` behind a proxy?**
+> The server validates the `Host` header to block DNS rebinding. If your proxy forwards the external hostname as-is (Caddy's default), add it to `TAP_ALLOWED_HOSTS` (e.g. `TAP_ALLOWED_HOSTS=tap.example.com`) — or set it in `.env` for Compose.
+
+Additional notes:
+
+- Never strip the `Origin` header at your proxy — doing so weakens protection against direct webpage calls
+- Audit logs record the direct TCP peer IP without trusting `X-Forwarded-For`; combine with proxy logs if you need original client IPs
+
+---
+
+## Rotating `TAP_TOKEN`
+
+You can rotate `TAP_TOKEN` anytime without losing policies, access keys, or SQLite audit logs:
+
+1. Generate a new value with `./cookietap token` (or `docker run --rm ... token` — this only prints a candidate without modifying a running process)
+2. Update `TAP_TOKEN` in your env or `.env` and restart the server (`docker compose up -d --force-recreate` for Compose)
+3. Update `TAP_TOKEN` in each browser's **Settings** and reconnect
+
+> [!NOTE]
+> Restarting drops existing connections. API calls may briefly return `401 INVALID_KEY` until the extension finishes re-registering.
+
+> Prefer building the server from source or running `./start.sh`? See [Build from source](build-from-source.md).

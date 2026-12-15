@@ -19,7 +19,7 @@ describe('界面语言', () => {
     )
     expect(t('命中 {count} 项', { count: 0 })).toBe('Matches: 0')
     expect(t('JSONPath 字符串未闭合')).toBe('Unterminated JSONPath string')
-    expect(t('TAP_TOKEN 错误或已失效，请检查后重新连接')).toContain('TAP_TOKEN is incorrect')
+    expect(t('TAP_TOKEN 错误或已失效，请检查后重连')).toContain('TAP_TOKEN is incorrect')
   })
   it('语言保存失败时保持当前选择，不假装已保存', async () => {
     vi.stubGlobal('chrome', {

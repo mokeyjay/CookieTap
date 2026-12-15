@@ -30,8 +30,8 @@ export function AboutPanel({
   }
   const rows = [
     ['连接方式', t(connectionMode(data.settings) === 'local' ? '本地 MCP' : 'HTTP / 远程服务')],
-    ['读取状态', t(data.settings.paused ? '已暂停' : online ? '可用' : '不可用')],
-    ['服务端地址', server],
+    ['访问状态', t(data.settings.paused ? '已暂停' : online ? '可用' : '不可用')],
+    ['连接地址', server],
     ['浏览器别名', data.settings.alias || '—'],
     [
       '已启用策略',

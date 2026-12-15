@@ -2,102 +2,125 @@
 
 简体中文 | [English](en/api.md) · [文档目录](README.md)
 
-默认 Base URL 为 `http://127.0.0.1:8787`；远程调用使用部署地址的 HTTPS。接口供终端脚本、服务或 Agent 使用，不用于普通网页直接 fetch。所有时间单位以各字段定义为准：Cookie 过期是 Unix 秒，审计和密钥过期是 Unix 毫秒。
+CookieTap 提供简洁的 HTTP JSON 接口，给脚本、后端服务或 Agent 调用。本地默认地址为 `http://127.0.0.1:8787`，远程部署请使用你的 HTTPS 地址。
 
-| 方法 | 路径 | 认证 | 用途 |
+## 接口一览
+
+| 方法 | 路径 | 认证方式 | 用途 |
 | --- | --- | --- | --- |
-| GET | /healthz | 无 | 服务就绪与协议检查 |
-| GET | /api/v1/status | 访问密钥 | 浏览器连接和暂停状态 |
-| GET | /api/v1/pull | 访问密钥 | 按绑定策略读取 Cookie |
-| POST | /api/v1/set | 访问密钥 | 按明确允许写入的策略设置一个 Cookie |
+| `GET` | `/healthz` | 无需认证 | 服务健康与协议版本检查 |
+| `GET` | `/api/v1/status` | 访问密钥 | 查看浏览器在线与暂停状态 |
+| `GET` | `/api/v1/pull` | 访问密钥 | 按绑定策略实时读取 Cookie |
+| `POST` | `/api/v1/set` | 访问密钥 | 按允许写入的策略设置单个 Cookie |
 
-## 凭证与访问
+## 调用约定
 
-浏览器 WS 使用 TAP_TOKEN 首帧认证，Agent HTTP 使用扩展生成的访问密钥。HTTP 密钥只能放入 `Authorization: Bearer <密钥>`，不接受 Query 凭证。所有 API 响应禁止缓存，错误体不回显凭证或 Cookie。HTTP API 拒绝网页 Origin；正常的服务端脚本不发送此 Header。
+- **认证方式**：把扩展生成的完整 `ct_…` 访问密钥放在请求头 `Authorization: Bearer <密钥>` 里（注意不是 `TAP_TOKEN`，也不接受 URL 参数传密钥）
+- **请求限制**：所有 Cookie / 状态接口都拒绝普通网页直接 `fetch`（带 `Origin` 请求头会被拒绝），响应统一禁止缓存
+- **时间单位**：Cookie 过期时间用 **Unix 秒**，密钥过期时间和审计日志时间用 **Unix 毫秒**
+- **错误处理**：所有错误响应统一返回 `{"error":{"code":"...","message":"..."}}`，代码判断请以 `error.code` 为准（不受扩展界面语言影响）
 
-以下示例中的 `COOKIETAP_KEY` 代表完整 `ct_…` 密钥，不是 TAP_TOKEN。请求/响应采用 JSON；界面语言不改变协议字段、错误码和服务端错误消息，调用方应判断 `error.code`。
+> [!NOTE]
+> `GET /healthz` 无需认证，返回 `{"ok":true,"service":"CookieTap","protocol":1}`，不会暴露任何浏览器、密钥或 Cookie 信息。
 
-`GET /healthz` 为无凭证就绪探测，返回 `{"ok":true,"service":"CookieTap","protocol":1}`，不泄露浏览器、密钥或 Cookie。仅此接口允许扩展 Origin 跨域检查；Cookie 与状态接口继续拒绝所有 Origin。
+---
 
 ## GET /api/v1/pull
 
-不传 `policy` 时执行当前密钥绑定的所有已启用策略，合并各策略的命中条目；禁用策略及未授权网站范围跳过。可选 `policy` 按绑定策略的 ID 或名称筛选。同名策略按名称筛选时均会命中，精确选择请使用策略 ID。不提供浏览器选择和格式选择。
+按当前密钥绑定的策略实时读取 Cookie。不传参数时会执行全部已启用的绑定策略，并合并返回结果；已禁用的策略和未授权网站会自动跳过。
 
-| Query | 类型 | 规则 |
+| Query 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| policy | string，可选 | 单个策略 ID 或名称，最长 128 字符；空值等同不筛选 |
+| `policy` | string，可选 | 按绑定策略的 ID 或名称筛选（最长 128 字符）；留空表示不筛选 |
 
-重复 `policy` 或其他 Query 参数返回 `400 INVALID_PARAM`。省略筛选：
+> [!TIP]
+> 如果存在同名策略，按名称筛选会把它们全部查出来；想精确指定某一条，传策略 ID 即可。传入重复或未知 Query 参数会返回 `400 INVALID_PARAM`。
+
+### 请求示例
 
 ```sh
+# 执行全部已启用的绑定策略
 curl --fail-with-body http://127.0.0.1:8787/api/v1/pull \
   -H "Authorization: Bearer $COOKIETAP_KEY"
-```
 
-按名称或 ID 筛选时使用 URL 编码：
-
-```sh
+# 按策略 ID 或名称筛选
 curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
   -H "Authorization: Bearer $COOKIETAP_KEY" \
   --data-urlencode 'policy=替换为策略ID'
 ```
 
-成功响应固定为 `browser` 对象与 `results` 数组，条目包含 `policyId`、`policyName`、`type`、`name`、`domain`、`path`、`value`。
+### 响应示例
 
 ```json
 {
   "browser": { "id": "browser-id", "alias": "Chrome 147.0.1" },
-  "results": [{
-    "policyId": "policy-id", "policyName": "示例会话", "type": "cookie",
-    "name": "session", "domain": "app.example.com", "path": "/", "value": "example-value",
-    "expirationDate": null, "size": 20, "httpOnly": true, "secure": true,
-    "session": true, "hostOnly": true, "sameSite": "lax", "storeId": "0"
-  }]
+  "results": [
+    {
+      "policyId": "policy-id",
+      "policyName": "示例会话",
+      "type": "cookie",
+      "name": "session",
+      "domain": "app.example.com",
+      "path": "/",
+      "value": "example-value",
+      "expirationDate": null,
+      "size": 20,
+      "httpOnly": true,
+      "secure": true,
+      "session": true,
+      "hostOnly": true,
+      "sameSite": "lax",
+      "storeId": "0"
+    }
+  ]
 }
 ```
 
-每个条目还包含原始 Cookie 的属性：
+### 字段说明
 
 | 字段 | 含义 |
 | --- | --- |
-| expirationDate | Unix 秒时间戳；会话 Cookie 为 null |
-| size | 原始名称与值的 UTF-8 字节数，不含属性或 HTTP 头；JSONPath 提取后仍为原 Cookie 大小 |
-| httpOnly / secure | HttpOnly 与 Secure 标志 |
-| session / hostOnly | 是否为会话 Cookie、是否仅限当前主机 |
-| sameSite | lax / strict / no_restriction（None）/ unspecified |
-| storeId | 浏览器 Cookie store 标识 |
+| `policyId` / `policyName` | 命中的策略 ID 和名称 |
+| `type` | `cookie`（原始字符串）或 `json_extract`（JSONPath 提取值） |
+| `name` / `domain` / `path` | Cookie 自身的名称、域名和路径 |
+| `value` | 原始字符串，或单个 JSONPath 提取节点（保留原 JSON 类型） |
+| `expirationDate` | 过期时间戳（Unix 秒）；会话 Cookie 为 `null` |
+| `size` | 原始名称与值的 UTF-8 字节总长（JSONPath 提取后仍反映原 Cookie 大小） |
+| `httpOnly` / `secure` | `HttpOnly` 与 `Secure` 标记 |
+| `session` / `hostOnly` | 是否为会话 Cookie、是否仅限当前主机 |
+| `sameSite` | `lax`、`strict`、`no_restriction`（即 None）或 `unspecified` |
+| `storeId` | 浏览器 Cookie 存储区标识（仅操作默认非分区存储） |
 
-path、domain 为 Cookie 自身属性。属性与时间单位沿用 [Chrome Cookie API](https://developer.chrome.com/docs/extensions/reference/api/cookies)；当前仍只操作默认、非分区的 Cookie store。
+**返回细节：**
 
-- `type=cookie`：`value` 是 Cookie 的原始字符串，不隐式解析 JSON。
-- `type=json_extract`：`value` 是单个 JSONPath 节点，保留原 JSON 类型。
-- 命中数组节点：只产生一个条目，数组保存在 `value`，包括空数组。
-- 命中多个节点或多个 Cookie：多个独立条目，不将 Cookie 名称作为唯一键，不覆盖同名项。
-- 未命中：HTTP 200，`results: []`。
-- 同一 Cookie 命中多个策略时保留各自条目，通过 policyId、domain、path 识别来源。
-- 数字 0、false、空字符串、null、空对象和空数组都是有效提取值，不等于未命中。
+- 没命中任何 Cookie 时返回 HTTP 200 和 `results: []`
+- `type=cookie` 时原值永远作为字符串返回，即使内容长得像 JSON 也不会自动解析
+- `type=json_extract` 时，如果命中的是一个数组节点（包括空数组），整组会作为一条结果的 `value` 返回，不会强行拆散
+- 提取到 `0`、`false`、`""`、`null`、`{}`、`[]` 都算有效命中
+- 同一个 Cookie 命中多条策略时各自保留，不会按名称互相覆盖
+- 完全相同的并发读取会自动合并，只向浏览器请求一次，完成后立即释放，不做缓存；每次调用仍单独记审计日志
 
-错误体固定为 `{"error":{"code":"...","message":"..."}}`。
+### 读取错误码
 
-| HTTP | code | 含义 |
+| HTTP | `error.code` | 含义 |
 | --- | --- | --- |
-| 400 | INVALID_PARAM | 非法参数或已移除的格式选择等参数 |
-| 401 | INVALID_KEY | 未提供、未知、撤销或过期密钥；服务端重启后尚未重新登记也属于未知 |
-| 403 | POLICY_DENIED | 策略不在当前密钥范围 |
-| 403 | ORIGIN_DENIED | 网页直接访问 HTTP API |
-| 429 | BUSY | 浏览器在途读取达到上限 |
-| 500 | AUDIT_ERROR | 审计写入失败；不交付未成功审计的 Cookie 结果 |
-| 502 | EXTENSION_ERROR / INVALID_RESPONSE / RESULT_LIMIT | 扩展读取失败、响应不合法或结果超过上限 |
-| 503 | BROWSER_OFFLINE | 浏览器离线，闪断窗口结束 |
-| 503 | BROWSER_PAUSED | 当前浏览器暂停，不等待闪断窗口 |
-| 503 | BROWSER_CHANGED | 在途读取期间状态代次改变，丢弃旧结果，调用方可重新发起请求 |
-| 504 | PULL_TIMEOUT | 浏览器在线但未及时返回 |
+| `400` | `INVALID_PARAM` | 请求参数非法、重复或包含不支持的参数 |
+| `401` | `INVALID_KEY` | 密钥缺失、无效、已撤销或已过期（服务端刚重启尚未重新注册也会返回） |
+| `403` | `POLICY_DENIED` | 指定的策略不在当前密钥的绑定范围内 |
+| `403` | `ORIGIN_DENIED` | 网页直接发起的请求被拒绝 |
+| `429` | `BUSY` | 该浏览器当前并发读取数达到上限 |
+| `500` | `AUDIT_ERROR` | 审计日志写入失败（未记录日志的结果不会交付） |
+| `502` | `EXTENSION_ERROR` / `INVALID_RESPONSE` / `RESULT_LIMIT` | 扩展读取出错、回包异常或命中数超出上限 |
+| `503` | `BROWSER_OFFLINE` | 浏览器已离线且超过重连宽限期 |
+| `503` | `BROWSER_PAUSED` | 浏览器当前处于暂停状态 |
+| `503` | `BROWSER_CHANGED` | 读取过程中浏览器状态发生变化（如暂停或修改了策略），可重新请求 |
+| `504` | `PULL_TIMEOUT` | 浏览器在线但未在超时时间内返回 |
 
-同一个密钥、相同筛选条件、同一连接和状态代次的在途请求使用 Singleflight 合并；完成即释放，不缓存 Cookie。每个 HTTP 调用分别审计。
+---
 
 ## GET /api/v1/status
 
-携带同一访问密钥，返回 `online`、`paused` 和 `browser: {id, alias, state}`。`online` 表示已完成认证和注册的连接，`paused` 独立表示隐私暂停；浏览器可以在线但暂停。已知密钥离线返回 200，服务端重启后尚未注册返回 401。
+查询当前密钥关联浏览器的连接与暂停状态，不会触发 Cookie 读取。
 
 ```sh
 curl --fail-with-body http://127.0.0.1:8787/api/v1/status \
@@ -105,14 +128,28 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/status \
 ```
 
 ```json
-{"online":true,"paused":false,"browser":{"id":"browser-id","alias":"Chrome 147.0.1","state":"online"}}
+{
+  "online": true,
+  "paused": false,
+  "browser": {
+    "id": "browser-id",
+    "alias": "Chrome 147.0.1",
+    "state": "online"
+  }
+}
 ```
 
-`browser.state` 为 `online`、`reconnecting`、`offline` 或 `paused`。暂停优先显示为 paused；online 布尔值仍独立反映连接。状态查询不读取 Cookie。
+- `online` 和 `paused` 相互独立：浏览器可以处于「在线但已暂停」
+- `browser.state` 取值为 `online`、`reconnecting`、`offline` 或 `paused`（暂停时优先显示为 `paused`）
+- 已知密钥离线时仍返回 `200`；服务端刚重启、扩展尚未重新注册前会返回 `401`
+
+---
 
 ## POST /api/v1/set
 
-使用相同 Bearer 密钥，Content-Type 为 application/json，一次设置一个 Cookie：
+往当前浏览器写入单个原始 Cookie。要求 `Content-Type: application/json`，且目标策略必须在 **高级** 页签中显式开启 **允许写入 Cookie**。
+
+### 请求示例
 
 ```sh
 curl --fail-with-body http://127.0.0.1:8787/api/v1/set \
@@ -120,6 +157,8 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/set \
   -H 'Content-Type: application/json' \
   --data '{"policyId":"替换为策略ID","cookie":{"url":"https://app.example.com/","name":"session","value":"new-value","httpOnly":true}}'
 ```
+
+完整字段示例：
 
 ```json
 {
@@ -137,51 +176,61 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/set \
 }
 ```
 
-| JSON 字段 | 类型 | 必填 / 默认值 |
+### 请求字段
+
+| 字段 | 类型 | 必填 / 默认值 |
 | --- | --- | --- |
-| policyId / policy | string | 二选一；policyId 为 ID，policy 可为 ID 或唯一名称 |
-| cookie | object | 必填 |
-| cookie.url | string | 必填，HTTP(S) URL，不含账号、Query 或 fragment |
-| cookie.name | string | 必填，Cookie token 名称，最多 256 字节 |
-| cookie.value | string | 必填，允许空串；原始字符串，不隐式序列化或编码 |
-| cookie.domain | string | 可选，省略为 host-only；显式指定为 Domain Cookie |
-| cookie.path | string | 默认 /，必须以 / 开头 |
-| cookie.secure | boolean | 默认随 URL 是否 HTTPS |
-| cookie.httpOnly | boolean | 默认 false |
-| cookie.sameSite | string | 默认 lax；支持 lax / strict / no_restriction / unspecified |
-| cookie.expirationDate | number | 可选，将来的 Unix 秒；省略为会话 Cookie |
+| `policyId` / `policy` | string | **二选一**。`policyId` 填策略 ID；`policy` 可填 ID 或唯一名称（重名时请用 ID） |
+| `cookie` | object | 必填 |
+| `cookie.url` | string | 必填，HTTP(S) 地址，不能带账号密码、Query 参数或 `#` 片段 |
+| `cookie.name` | string | 必填，合法 Cookie 名称，最多 256 字节 |
+| `cookie.value` | string | 必填，原始字符串（允许空串），不会自动编码或序列化 |
+| `cookie.domain` | string | 可选。省略时写入 host-only Cookie；显式填写时写入 Domain Cookie |
+| `cookie.path` | string | 默认 `/`，必须以 `/` 开头 |
+| `cookie.secure` | boolean | 默认跟随 URL 是否为 HTTPS |
+| `cookie.httpOnly` | boolean | 默认 `false` |
+| `cookie.sameSite` | string | 默认 `lax`，可选 `lax` / `strict` / `no_restriction` / `unspecified` |
+| `cookie.expirationDate` | number | 可选，未来的 Unix 秒时间戳；省略时写入会话 Cookie |
 
-拒绝未知 JSON 字段、Query 参数、多份 JSON，以及 null / 非字符串的 cookie.value；不支持的 Cookie 控制字符或分号也被拒绝。
+### 校验与边界
 
-- policy 支持当前密钥绑定的策略名称或 ID；也可用 policyId 明确指定 ID，两者只填一个。同名策略须改用 ID。
-- 先在策略「高级」页中开启「允许写入 Cookie」，默认关闭。目标同时满足域名、路径、名称、原值、JSONPath/二次匹配及已授予网站权限；暂停、禁用、过期或撤销密钥时拒绝写入。
-- url、name、value 必填，值为原始字符串。路径默认 `/`；Secure 默认取决于 HTTPS；HttpOnly 默认 false；SameSite 默认 lax。省略 expirationDate 为会话 Cookie，指定时为将来的 Unix 秒时间戳。接口不逆向修改 JSONPath 节点，不提供删除操作。
-- 省略 domain 创建 host-only Cookie；指定 domain 时需覆盖整个 Cookie 域范围的授权，不能用单个子域精确授权写父域。SameSite=None 需要 HTTPS 与 Secure。
-- 请求上限 64 KiB，名称和值合计最多 4096 个 UTF-8 字节；不支持任意 storeId 或 partitionKey。浏览器可能限制过期时间，响应返回实际属性。
+- **严格校验**：请求体上限 64 KiB，Cookie 名称与值合计最多 4096 字节；不允许未知字段、额外 Query 参数、非字符串值和非法控制字符
+- **全条件匹配**：待写入的 Cookie 必须满足策略的域名、路径、名称、原值、JSONPath 条件以及已授予的网站权限
+- **域名权限收紧**：显式指定 `domain` 时，网站授权必须覆盖整个目标域（单个子域的精确授权不能用来写父域 Cookie）；`sameSite: "no_restriction"` 需要 HTTPS 和 `secure: true`
+- **功能边界**：只按原值写入单个默认 Cookie，不支持反向编辑 JSON 中的某个字段，也不支持删除或批量写入
 
-成功响应为 `{"browser":{...},"cookie":{"name":"session","value":"new-value","domain":"app.example.com","path":"/",...}}`，cookie 包含实际写入值及上述属性。
+成功时返回 `{"browser": {...}, "cookie": {...}}`，其中的 `cookie` 为浏览器实际写入后的完整属性。
 
-额外错误码：400 INVALID_COOKIE、403 POLICY_DENIED / HOST_PERMISSION_REQUIRED、502 SET_FAILED。写入不合并、不自动重发。分发后超时、断线或连接状态变化返回 SET_STATUS_UNKNOWN（504 / 502 / 409），此时 Cookie 可能已写入，应先 Pull 确认；500 AUDIT_ERROR 同样需要确认实际状态。审计记录操作类型和 Cookie 名称，不记录请求值或响应值。
+> [!WARNING]
+> **写入不会合并，也不会自动重试。**
+> 如果请求发出后遇到超时、断线或状态变更，接口会返回 `SET_STATUS_UNKNOWN`（HTTP `504` / `502` / `409`）；审计落盘失败会返回 `500 AUDIT_ERROR`。这两种情况下 Cookie **可能已经写入成功**，请先调用 `/api/v1/pull` 确认，不要直接重试。
 
-写入分发前取消可返回 `408 REQUEST_CANCELLED`；扩展在写入前检测到状态变化可返回 `409 BROWSER_CHANGED`。这些与已分发后结果不确定的 `SET_STATUS_UNKNOWN` 不同。无论读取或写入，错误方法为 `405 METHOD_NOT_ALLOWED`，未知路径为 `404 NOT_FOUND`。
+其他写入相关错误码：
 
-## 策略规则
+- `400 INVALID_COOKIE`：Cookie 参数格式或范围不合法
+- `403 POLICY_DENIED` / `HOST_PERMISSION_REQUIRED`：策略未开启写入、不在密钥范围内，或缺少网站授权
+- `408 REQUEST_CANCELLED`：分发到浏览器前请求已被取消（尚未写入）
+- `409 BROWSER_CHANGED`：浏览器执行写入前检测到状态变化（尚未写入）
+- `502 SET_FAILED`：浏览器写入失败
+- `404 NOT_FOUND` / `405 METHOD_NOT_ALLOWED`：路径不存在或 HTTP 方法错误
 
-字段直接匹配 Cookie 元数据：域名、路径、名称和原始值。所有非空字段为 AND，依次短路；JSONPath 在基础匹配后执行，提取值可再用同一套原语筛选。域名忽略大小写，其他字段默认区分大小写，也可按字段关闭。
+---
+
+## 匹配规则与限制
+
+规则直接比对 Cookie 自身的域名、路径、名称和原值，所有非空条件按「且（AND）」依次检查。域名不区分大小写，其余字段默认区分大小写，可单独关闭。
 
 | 模式 | 含义 |
 | --- | --- |
-| exact | 完整字符串相同 |
-| prefix | 以指定字符串开始 |
-| suffix | 以指定字符串结束 |
-| contains | 包含指定关键字 |
-| regex | RE2 正则查找；需要完整匹配时添加 `^` / `$` |
+| `exact`（精确） | 完整字符串一致 |
+| `prefix`（前缀） | 以指定内容开头 |
+| `suffix`（后缀） | 以指定内容结尾 |
+| `contains`（包含） | 包含指定内容 |
+| `regex`（正则） | 安全线性正则查找（需要整串匹配请加 `^` / `$`，不支持回溯引用等高风险语法） |
 
-正则是 RE2JS 的安全语法，不支持回溯引用和未启用的断言扩展。Cookie 域名可能含前导点；例如后缀 `.example.com` 不会匹配没有前导点的 `example.com`，这是字段字面匹配，不是 URL 适用范围推导。
+### JSONPath 语法
 
-### JSONPath 安全子集
-
-支持的例子：
+支持常用的安全子集，不执行任何 JavaScript 或脚本表达式：
 
 ```text
 $.data.access_token
@@ -197,24 +246,24 @@ $.items[?(@.enabled == true && @.score >= 10)].token
 $.items[?@.token].token
 ```
 
-支持 `== != < <= > >=`、`&& || !`、括号与路径存在性筛选；不进行隐式类型转换。不存在的字段不会被当成 JSON null。禁止 JS 函数、脚本算术、eval 与远程代码，不支持 JSONPath 函数扩展，也不宣称实现完整 RFC 9535。
+- 筛选条件支持 `== != < <= > >=`、`&& || !`、括号和字段存在性判断，不做隐式类型转换（缺失字段不等于 `null`）
+- 默认先做 URL 解码再解析 JSON，可选不解码、Base64 / Base64url、URL 后 Base64
+- 解码失败、非合法 JSON 或未命中节点会跳过该 Cookie；超出遍历或结果上限时整次报错，不会截断返回半份数据
+- 对提取出的对象或数组做二次匹配时，会按紧凑 JSON 字符串匹配
 
-默认先 URL 解码再解析 JSON，可选不解码、Base64/Base64url、URL 后 Base64。解码或 JSON 解析失败、路径未命中均跳过该 Cookie；有效文档超过遍历/结果上限则整次失败，不截断或泄露半份结果。对象或数组做提取值二次匹配时使用紧凑 JSON 字符串。
+### 系统上限
 
-### 限制
+- **单浏览器配置**：最多 128 条策略、256 个密钥、每个密钥最多绑 64 条策略、每条策略最多 32 条网站范围
+- **表达式限制**：单条匹配规则最长 1024 字符；JSONPath 最长 512 字符、最多 64 步、最多遍历 10000 个节点
+- **单次响应**：最多返回 1000 条结果，结果 JSON 上限 1 MB
+- **服务端规模**：最多同时记录 128 个浏览器、4096 条密钥元数据、单浏览器最多 64 个并发读取
+- **超时默认值**：断线重连宽限期 3 秒，读写超时 5 秒（可通过环境变量或启动参数调整）
 
-- 最多 128 条本地策略、256 个密钥/浏览器、64 条策略/密钥、32 个授权 origin/策略。
-- 匹配 pattern 最长 1024 字符，JSONPath 最长 512 字符、64 步、10000 次节点访问。
-- 单次最多 1000 个结果，扩展发送的结果 JSON 最多 1MB；服务端 WS 帧上限 2MB。
-- 服务端保留最多 128 个浏览器、4096 个密钥元数据；每浏览器最多 64 个不同的在途 Pull。
-- 闪断窗口默认自断线起 3 秒，Pull 超时默认 5 秒，可用环境变量或 CLI 调整。
+---
 
-## 审计协议
+## 审计与连接机制说明
 
-通过已认证 WS 发送 `audit.query`，支持 `keyName` 名称关键字、状态、时间 `[from,to)`、offset 和 limit（最多 200 条）；内部协议保留完整 `keyHashes` 筛选。服务端始终从认证连接取 browserId，忽略请求中指定的其他浏览器身份。
-
-记录中的 `keyName` 为调用时的密钥名称快照，密钥删除或改名后仍保留。界面只显示名称，不显示哈希或提供复制哈希入口；旧记录没有名称时显示「历史密钥」。
-
-operation 为 pull（读取）或 set（写入），界面据此区分操作。旧记录没有该字段时按读取展示。
-
-认证失败使用 `auth.err` 与 `INVALID_TAP_TOKEN`，并以 WS 1008 / INVALID_TAP_TOKEN 关闭；扩展停止自动尝试，等待用户填写新密码。网络闪断使用指数退避重连，连接替换、策略修改、暂停和密钥撤销都会阻止旧结果交付。
+- 每条审计记录只保存时间、密钥名称快照、操作类型（读取 / 写入）、涉及的 Cookie 名称、匹配策略名称、调用方 IP、状态和耗时，**绝不记录任何 Cookie 值或密钥明文**
+- 密钥改名或删除后，历史记录里的名称快照依然保留；日志查询始终限定在当前已认证的浏览器内，无法跨浏览器查日志
+- 扩展连接服务端时如果 `TAP_TOKEN` 错误，会停止重试并提示检查配置；遇到普通网络抖动则会按退避间隔自动重连
+- 只要发生连接替换、修改策略、暂停浏览器或撤销密钥，仍在处理中的旧请求结果都会被安全丢弃

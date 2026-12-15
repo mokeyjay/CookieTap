@@ -79,7 +79,7 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
           {connectionMode(config) === 'local' ? (
             <Field>
               <p className="text-sm text-muted-foreground">
-                {t('在 Agent 的 MCP 配置中填写本浏览器的 key，即可自动连接。无需填写 TAP_TOKEN。')}
+                {t('把本浏览器的密钥填入 Agent 的 MCP 配置即可自动连接')}
               </p>
               <FieldLabel htmlFor="local-port">{t('本机中继端口')}</FieldLabel>
               <Input
@@ -128,7 +128,7 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
                     <InputGroupButton
                       type="button"
                       size="icon-sm"
-                      aria-label={show ? t('隐藏接入密码') : t('显示接入密码')}
+                      aria-label={show ? t('隐藏 TAP_TOKEN') : t('显示 TAP_TOKEN')}
                       onClick={() => setShow(!show)}
                     >
                       {show ? <EyeOff /> : <Eye />}

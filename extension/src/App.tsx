@@ -326,7 +326,7 @@ export function App() {
                 onDelete={(policy) =>
                   setConfirm({
                     title: '删除策略',
-                    text: '仅绑定此策略的密钥 将被禁用。',
+                    text: '删除后，该策略会从所有关联密钥中移除；仅绑定此策略的密钥会被自动禁用，历史日志不受影响。',
                     button: '确认删除',
                     action: () => rpc('policy.delete', { id: policy.id }),
                   })
@@ -370,7 +370,7 @@ export function App() {
                 onReset={(key) =>
                   setConfirm({
                     title: '重新生成密钥',
-                    text: '旧 密钥将立即失效。',
+                    text: '生成新密钥后，旧密钥会立即失效，请记得同步更新 Agent 或脚本中的配置。',
                     button: '确认重新生成',
                     action: () =>
                       rpc('key.save', {
@@ -381,7 +381,7 @@ export function App() {
                 onDelete={(key) =>
                   setConfirm({
                     title: '删除密钥',
-                    text: '密钥将立即失效，历史记录保留。',
+                    text: '删除后，该密钥会立即失效且无法恢复，历史调用日志仍会保留。',
                     button: '确认删除',
                     action: () => rpc('key.delete', { id: key.id }),
                   })

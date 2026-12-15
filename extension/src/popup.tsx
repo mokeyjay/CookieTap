@@ -153,7 +153,7 @@ function Popup() {
             </Table>
           ) : (
             <EmptyState
-              title={data?.status.state === 'online' ? t('暂无记录') : t('服务端未连接')}
+              title={data?.status.state === 'online' ? t('暂无记录') : t('尚未连接')}
             />
           )}
         </Card>
@@ -164,7 +164,7 @@ function Popup() {
             window.close()
           }}
         >
-          {t('打开管理控制台')}
+          {t('打开控制台')}
           <ArrowUpRight />
         </Button>
         <Toaster theme="light" closeButton />

@@ -1,40 +1,34 @@
-# CookieTap MCP
+# CookieTap MCP (`cookie-tap`)
 
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mokeyjay/CookieTap/blob/main/LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Chrome%20%7C%20Edge-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)
 [![MCP](https://img.shields.io/badge/MCP-ready-8A2BE2)](https://github.com/mokeyjay/CookieTap)
 
-简体中文 | English
+把浏览器里的 Cookie 按你的规则交给 AI Agent。浏览器扩展负责网站授权和规则匹配，这个包提供 MCP 工具并自动拉起本机中继。
 
-把浏览器 Cookie 按你的规则交给 Agent。扩展负责权限与读写，此包提供 MCP 工具并自动启动本机中继，无需手动启动服务或填写 `TAP_TOKEN`。
+Give your AI Agent browser Cookies on your terms. The browser extension handles site permissions and policy matching; this package provides MCP tools and starts the local relay automatically.
 
-Give your Agent browser Cookies on your terms. The extension handles permissions and Cookie access; this package provides MCP tools and starts the local relay automatically. No manual server startup or `TAP_TOKEN` is needed.
+## 🚀 快速安装 / Quick Start
 
-## 🚀 安装与连接 / Install and connect
-
-需要 Node.js 22+ 和 npm。包名和命令都是 `cookie-tap`；beta 版使用 `next` 通道，正式版省略 `@next`。
-
-You need Node.js 22+ and npm. The package and command are both `cookie-tap`. Beta releases use `next`; omit `@next` for stable releases.
+需要 Node.js 22+ / Requires Node.js 22+:
 
 ```sh
-npm install -g cookie-tap@next
+npm install -g cookie-tap
 cookie-tap --version
 ```
 
-**扩展需要单独安装**：从 [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases) 下载并解压扩展 ZIP，或按以下命令构建：
+> ⚠️ **浏览器扩展需单独安装**：前往 **[Chrome 应用商店](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)** 安装（Chrome / Edge 均支持），也可从 [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases) 手动加载。
+>
+> **Install the browser extension separately**: get it from the **[Chrome Web Store](https://chromewebstore.google.com/detail/cookietap/fhejijcjnmclmkpmgcbndijchdhebafn)** (Chrome & Edge), or load it manually from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases).
 
-**Install the extension separately**: extract its ZIP from [GitHub Releases](https://github.com/mokeyjay/CookieTap/releases), or build it below:
+### 连接 Agent / Connect your Agent
 
-```sh
-git clone https://github.com/mokeyjay/CookieTap.git
-cd CookieTap
-npm --prefix extension ci
-npm --prefix extension run build
-```
+1. 安装浏览器扩展，新建策略并授权网站，再创建访问密钥
+2. 点击密钥菜单中的 **复制 MCP 配置**，粘贴到 Agent 的 MCP 设置并重载（也可按下方格式手动填写）：
 
-在 Chrome / Edge 扩展管理页开启开发者模式，加载解压目录或 `dist/extension`。保持「本地 MCP」模式，创建策略并授权网站，再创建绑定策略的密钥。将密钥菜单的「复制 MCP 配置」粘贴到 Agent 设置，或手动配置：
-
-Enable developer mode in Chrome / Edge and load the extracted directory or `dist/extension`. Keep **Local MCP** selected, create a policy, grant site access and create a bound key. Paste **Copy MCP configuration** into your Agent's settings, or configure it manually:
+1. Install the browser extension, create a policy with site access, and generate an access key
+2. Click **Copy MCP configuration** from the key menu and paste it into your Agent's MCP config, or add it manually:
 
 ```json
 {
@@ -50,39 +44,32 @@ Enable developer mode in Chrome / Edge and load the extracted directory or `dist
 }
 ```
 
-将示例值替换为完整密钥，再重新加载 MCP 配置。MCP 程序必须运行在浏览器所在电脑上；若找不到命令，将 `command` 改为 `which cookie-tap`（Windows 用 `where cookie-tap`）输出的绝对路径。
+> 💡 MCP 必须和浏览器运行在同一台电脑上。如果桌面端 Agent 找不到 `cookie-tap` 命令，把 `command` 改成 `which cookie-tap`（Windows 用 `where cookie-tap`）的完整路径即可。
+>
+> MCP must run on the same machine as your browser. If a desktop GUI client cannot find `cookie-tap`, set `command` to the full path from `which cookie-tap` (`where cookie-tap` on Windows).
 
-Replace the placeholder with the complete key and reload MCP. The MCP process must run on the browser's computer. If it cannot find the command, use the absolute path from `which cookie-tap` (`where cookie-tap` on Windows).
+## 🔄 升级 / Update
 
-## 更新 / Update
+先关闭正在使用 CookieTap 的 Agent 会话，等本机中继退出（默认空闲 30 秒），再升级并重启 Agent；商店版扩展会自动更新：
 
-关闭所有 CookieTap MCP 实例，等待中继退出（正常关闭后默认 30 秒），再更新并重启 Agent。扩展需单独更新和重新加载。
-
-Close all CookieTap MCP instances and wait for the relay to exit (30 seconds after normal shutdown by default), then update and restart your Agent. Update and reload the extension separately.
+Close active MCP sessions and wait for the local relay to exit (30 seconds idle by default), then upgrade and restart your Agent. Chrome Web Store installs update automatically:
 
 ```sh
-npm install -g cookie-tap@next
+npm update -g cookie-tap
 cookie-tap --version
 ```
 
-上面命令更新 beta 版，正式版用 `npm update -g cookie-tap`。更多说明见 [MCP 指南](https://github.com/mokeyjay/CookieTap/blob/main/docs/mcp.md)。
+## 🔧 提供的工具 / Tools
 
-The command above updates beta releases. For stable releases, use `npm update -g cookie-tap`. See the [MCP guide](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/mcp.md) for details.
+- `get_status` — 查看当前密钥对应浏览器的连接与暂停状态 / Check browser connection and pause state
+- `pull_cookies` — 按授权策略实时读取 Cookie / Read matching Cookies on demand
+- `set_cookie` — 写入单个 Cookie（需在策略中显式开启写入） / Write a single Cookie (requires explicit policy opt-in)
 
-## 🔧 工具与数据 / Tools and data
+## 📚 更多文档 / Documentation
 
-提供 `get_status`、`pull_cookies`、`set_cookie`，分别查看状态、读取和写入。每次调用都检查策略、网站授权、暂停状态及密钥有效性；写入须由策略明确允许。
-
-Use `get_status`, `pull_cookies` and `set_cookie` to check status, read and write. Every call checks policies, site permissions, pause state and key validity. Writes require explicit policy permission.
-
-包内自带 macOS、Linux、Windows 的 x64 / arm64 程序，无需 Go、postinstall 或运行时下载。多个 Agent 共用本机中继，默认端口 17877。密钥保存在扩展、MCP 宿主配置和中继运行时内存中；审计不保存 Cookie 值或密钥明文。返回的 Cookie 可能进入模型上下文和工具历史，请按宿主设置管理保留期限。
-
-Packages include macOS, Linux and Windows executables for x64 / arm64, with no Go requirement, postinstall script or runtime downloads. Agents share a local relay on port 17877 by default. Keys stay in the extension, MCP host configuration and relay memory; audit records contain no Cookie values or plaintext keys. Returned Cookies may enter model context and tool history; manage retention in your host.
-
-[MCP 指南](https://github.com/mokeyjay/CookieTap/blob/main/docs/mcp.md) · [隐私说明](https://github.com/mokeyjay/CookieTap/blob/main/docs/privacy.md) · [MCP guide](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/mcp.md) · [Privacy](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/privacy.md)
+- 中文：[项目首页](https://github.com/mokeyjay/CookieTap) · [MCP 指南](https://github.com/mokeyjay/CookieTap/blob/main/docs/mcp.md) · [隐私说明](https://github.com/mokeyjay/CookieTap/blob/main/docs/privacy.md)
+- English: [Project Home](https://github.com/mokeyjay/CookieTap/blob/main/README.en.md) · [MCP Guide](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/mcp.md) · [Privacy](https://github.com/mokeyjay/CookieTap/blob/main/docs/en/privacy.md)
 
 ## 📄 许可证 / License
 
-[MIT](https://github.com/mokeyjay/CookieTap/blob/main/LICENSE) © 2026 mokeyjay。请保留版权与许可声明；第三方组件遵循各自许可。
-
-Retain the copyright and permission notice. Third-party components retain their own licenses.
+[MIT](https://github.com/mokeyjay/CookieTap/blob/main/LICENSE) © 2026 mokeyjay

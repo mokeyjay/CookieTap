@@ -4,11 +4,11 @@ import { parseHostPermission } from './host-permissions'
 import type { Cookie, JsonValue, MatchRule, Policy, PullResult } from './types'
 
 export const modes = {
-  contains: '关键字包含',
-  prefix: '前缀匹配',
-  suffix: '后缀匹配',
-  exact: '精确匹配',
-  regex: '正则匹配',
+  contains: '包含',
+  prefix: '前缀',
+  suffix: '后缀',
+  exact: '精确',
+  regex: '正则',
 } as const
 
 export function cookieAttributes(cookie: Cookie) {
@@ -25,7 +25,7 @@ export function cookieAttributes(cookie: Cookie) {
 }
 export function compileMatch(rule: MatchRule, domain = false): (value: string) => boolean {
   if (!Object.hasOwn(modes, rule.mode) || !rule.pattern || rule.pattern.length > 1024)
-    throw new Error('匹配内容不能为空且不能超过 1024 字符')
+    throw new Error('匹配内容不能为空，且不超过 1024 个字符')
   const sensitive = !domain && rule.caseSensitive !== false
   if (rule.mode === 'regex') {
     const re = RE2JS.compile(rule.pattern, sensitive ? 0 : RE2JS.CASE_INSENSITIVE)
@@ -73,7 +73,7 @@ export function coversCookie(origin: string, cookie: Cookie): boolean {
 }
 export function validatePolicy(policy: Policy): void {
   if (!policy.id || !policy.name.trim() || policy.name.length > 128)
-    throw new Error('策略名称须为 1–128 字符')
+    throw new Error('策略名称须为 1–128 个字符')
   compileMatch(policy.domain, true)
   for (const rule of [
     policy.path,
@@ -87,7 +87,7 @@ export function validatePolicy(policy: Policy): void {
     policy.allowedOrigins.length > 32 ||
     policy.allowedOrigins.some((origin) => !validateOrigin(origin))
   )
-    throw new Error('请填写有效的授权域名范围，例如 https://example.com/*')
+    throw new Error('请填写有效的授权网站范围，例如 https://example.com/*')
   if (policy.jsonExtract) compileJSONPath(policy.jsonExtract.jsonPath)
 }
 function decode(value: string, mode: string): string {
@@ -151,7 +151,7 @@ export function evaluate(
           value,
           ...cookieAttributes(cookie),
         })
-        if (results.length > 1000) throw new Error('结果超过 1000 条，请缩小策略范围')
+        if (results.length > 1000) throw new Error('命中结果超过 1000 条，请缩小策略范围')
       }
     }
   }

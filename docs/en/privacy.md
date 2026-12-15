@@ -1,42 +1,50 @@
-# CookieTap privacy
+# Privacy Policy
 
 [简体中文](../privacy.md) | English · [Documentation](README.md)
 
-CookieTap is for personal developer use. Its developer operates no collection endpoint and does not collect, sell or share Cookies, keys, history or other personal data. No telemetry, ads or analytics SDK is included.
+CookieTap is an open-source developer tool that **runs entirely on your machine or your own server**. Its author operates no data-collection server and includes no ads, telemetry, or analytics SDKs. CookieTap never collects, sells, or shares your Cookies, keys, or browsing history.
 
-## Local data
+## Where Your Data Lives
 
-Policies, origin allowlists, access keys, server URL, TAP_TOKEN, browser identity, pause state and language preference stay in this profile's extension storage.local without account sync. Temporary connection information uses storage.session. Cookie values are not cached or persisted by the extension.
+| Data | Stored in | Notes |
+| --- | --- | --- |
+| Policies, keys, connection settings, language | This browser profile's local extension storage | No browser account sync; profiles stay isolated |
+| Cookie values (reads & writes) | In-flight request memory only | Never cached or persisted by the extension or server |
+| HTTP / remote server key registry | Server memory (hashes only) | Server never stores plaintext access keys |
+| Local MCP access key | Your Agent host config + active relay memory | Used for local mutual verification; never written to relay state files or audit DBs |
+| Audit logs | Server memory (up to 2000 entries) or your SQLite DB | Records timestamp, key name, policy name, Cookie name, caller IP, status, and latency — **never Cookie values or plaintext keys** |
 
-## Reads
+---
 
-Reads happen only on a valid-key request under configured policies and site permissions, or explicit policy Test. The official Cookie API supplies data and matching runs locally. Unauthorized scopes are skipped; pause blocks new reads and discards undelivered results.
+## When Cookies Are Accessed
 
-Background masks previews before sending them to the management page: first/last five characters with ***** between, fully masked at ten or fewer. JSONPath objects/arrays are serialized first. Actual matching values go only to the configured self-hosted server. Remote addresses require WSS, loopback permits WS. Agents should use HTTPS remotely.
+- **Reads** happen only when you explicitly click **Test** in a policy, or when an Agent / script makes an authorized call with a valid key. Matching runs locally inside the extension; unauthorized sites are skipped, and pausing blocks new reads and discards undelivered results.
+- **Masked previews**: **Test** masks values in the background before sending them to the UI (first and last 5 characters with `*****` in between; fully masked at 10 characters or fewer).
+- **Writes**: Policies are read-only by default. A Cookie is written only when you explicitly enable **Allow Cookie writes** on a policy and every rule and site permission passes, targeting only the normal profile's default Cookie store.
+- **Transport security**: Remote connections require `WSS`; plain `WS` is allowed only on local loopback (`127.0.0.1` / `localhost`).
 
-## Writes
+> [!IMPORTANT]
+> **Agent & Model Provider Retention**
+> Complete Cookies returned over MCP or HTTP may enter your Agent's model context, tool logs, or provider conversation history. CookieTap cannot erase third-party logs — grant only the minimum scope to tools you trust and configure retention in your Agent host.
 
-Policies default to read only. After explicit write permission, a bound-key holder may submit one raw Cookie. The extension verifies policy, site access and pause state before the Chrome Cookie API writes to the default non-partitioned store. Values remain in request memory and are never audited.
+---
 
-## Server data
+## Browser Permissions
 
-In-memory gateway routes contain SHA-256 key hashes and browser associations. HTTP / remote mode stores no plaintext keys or Cookie values. Cookie references exist only during in-flight requests and are released afterward; there is no offline cache.
+CookieTap follows least privilege. It **never injects page scripts, never reads LocalStorage / SessionStorage, and never makes requests to third-party sites**:
 
-For local MCP, the host supplies COOKIETAP_KEY and may persist its configuration. The shared relay temporarily holds plaintext keys in active memory leases for mutual HMAC challenge authentication; the extension never sends plaintext keys to it. Private control files contain relay address, version, PID and a control credential, without access keys or Cookies. SQLite audit defaults to the user config directory, and the relay exits automatically after MCP clients close. See the [MCP guide](mcp.md) for paths and lifecycle.
+- **Cookies**: Read authorized sites' Cookies, and write only when a policy explicitly allows it
+- **Storage**: Keep your local policies, keys, and settings
+- **Alarms**: Periodically check and recover background connections
+- **Optional host permissions**: No broad site access requested at install — permissions are requested only when you save a policy for specific sites
 
-MCP returns complete authorized Cookies to the Agent. They may enter model context, tool records and conversation history retained by its provider. Manage retention in that host; CookieTap cannot delete third-party history.
+You can revoke site permissions in browser settings, pause access, delete keys, or uninstall the extension to wipe all local config at any time.
 
-Audit contains time, browser identity, key hash/name, operation, matching policy names, Cookie names, caller IP, User-Agent, status and latency. It contains no plaintext key, Cookie value or extracted value. Memory mode retains 2000 entries; users may configure their own SQLite file. Deleting a key keeps history; storage retention is controlled by the user.
-
-## Permissions
-
-- cookies: read authorized sites and write when a policy explicitly permits it.
-- storage: local policies, keys and configuration.
-- alarms: connection checks and recovery.
-- optional_host_permissions: site access granted on demand.
-
-No webpage scripts are injected. The extension does not read LocalStorage / SessionStorage or send downstream website requests. Revoke site access, pause, disable/delete keys or uninstall to clear local configuration.
+---
 
 ## Third-party notices
 
-About → Third-party notices opens bundled [THIRD_PARTY_NOTICES.txt](../../extension/public/THIRD_PARTY_NOTICES.txt). Server notices are [third-party-server.txt](../third-party-server.txt), and `/THIRD_PARTY_NOTICES.txt` in Docker. These legal texts retain their original wording, shared by both documentation languages; license terms are not rewritten or translated.
+- Extension notices: open **About → Third-party notices** in the extension, or view [THIRD_PARTY_NOTICES.txt](../../extension/public/THIRD_PARTY_NOTICES.txt)
+- Server notices: view [third-party-server.txt](../third-party-server.txt) (or `/THIRD_PARTY_NOTICES.txt` inside the Docker image)
+
+These license texts remain in their original wording without alteration or translation.

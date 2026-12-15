@@ -1,28 +1,31 @@
-# CookieTap documentation
+# CookieTap Documentation
 
-[简体中文](../README.md) | English
+[简体中文](../README.md) | English · [Project Home](../../README.en.md)
 
-New here? Start with the [user guide](user-guide.md). For an Agent, go to the [MCP guide](mcp.md); for scripts, use the [API reference](api.md).
+Pick the guide that matches your setup:
 
-## 📖 Install and use
+- **First time here**: Read the [User guide](user-guide.md)
+- **Connecting an AI Agent**: Read the [Local MCP guide](mcp.md)
+- **Calling HTTP APIs or self-hosting**: Read the [API reference](api.md) and [Deployment](deployment.md)
 
-| Document | What it helps with |
+## Usage & Operations
+
+| Guide | What it covers |
 | --- | --- |
-| [User guide](user-guide.md) | Extension setup, policies, keys, first request and troubleshooting |
-| [MCP guide](mcp.md) | MCP installation, Agent setup, tools and updates |
-| [API reference](api.md) | HTTP authentication, parameters, responses, errors and matching rules |
-| [Deployment](deployment.md) | HTTP servers, Docker, remote access and token rotation |
-| [Privacy](privacy.md) | Where data lives, when Cookies are accessed and required permissions |
+| [User guide](user-guide.md) | Extension setup, policies, keys, masked previews, writes, and troubleshooting |
+| [Local MCP guide](mcp.md) | Installing `cookie-tap`, connecting Agents, MCP tools, env vars, and upgrades |
+| [API reference](api.md) | HTTP endpoints, request/response schemas, matching rules, JSONPath, and error codes |
+| [Deployment](deployment.md) | Prebuilt binaries, Docker Compose, reverse proxy remote access, and rotating `TAP_TOKEN` |
+| [Privacy](privacy.md) | Where data lives, when Cookies are read/written, browser permissions, and notices |
 
-## 🛠️ Develop and publish
+## Development & Source
 
-| Document | What it helps with |
+| Guide | What it covers |
 | --- | --- |
-| [Development](development.md) | Code layout, builds, tests, versions and translations |
-| [npm publishing](npm-publishing.md) | Publishing and verifying stable releases and prereleases |
-| [Implementation decisions](implementation-decisions.md) | Design choices and the reasons behind changes |
-| [Validation](validation.md) | Completed checks and areas that still need verification |
+| [Development](development.md) | Project layout, tests, CI pipeline, versioning, and localization |
+| [Implementation decisions](implementation-decisions.md) | Design trade-offs and architecture notes |
+| [Validation record](validation.md) | Test coverage and verification history across stages |
+| [Build from source](build-from-source.md) | Compiling the extension, server, local MCP, and dev helper script |
 
-Each page links to its other language. Third-party notices keep their original wording; see [Privacy](privacy.md#third-party-notices). Report security issues privately through the [security policy](../../SECURITY.md).
-
-[Project home](../../README.en.md)
+> [!NOTE]
+> Every guide links to its counterpart at the top. Third-party license texts stay in their original wording — see [Privacy](privacy.md#third-party-notices). Please report security vulnerabilities privately via the [security policy](../../SECURITY.md).

@@ -134,7 +134,7 @@ export function AuditPanel({ online }: { online: boolean }) {
       <ErrorAlert error={error} />
       <Card className="gap-0 overflow-hidden py-0 shadow-none">
         {!online ? (
-          <EmptyState title={t('服务端未连接')} />
+          <EmptyState title={t('尚未连接')} />
         ) : !logs.length ? (
           <EmptyState title={pending ? t('查询中…') : t('暂无记录')} />
         ) : (
