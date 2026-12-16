@@ -15,7 +15,6 @@ import (
 	"time"
 
 	cookietap "github.com/mokeyjay/CookieTap"
-	"github.com/mokeyjay/CookieTap/internal/audit"
 	"github.com/mokeyjay/CookieTap/internal/gateway"
 )
 
@@ -46,7 +45,6 @@ type Server struct {
 	cfg     Config
 	control descriptor
 	gateway *gateway.Server
-	store   *audit.Store
 	mu      sync.Mutex
 	leases  map[string]lease
 	idleAt  time.Time
@@ -92,14 +90,9 @@ func NewServer(cfg Config) (*Server, error) {
 	s := &Server{cfg: cfg, leases: make(map[string]lease), idleAt: time.Now(), control: descriptor{
 		Address: cfg.address(), Token: randomSecret(), Version: cookietap.Version, PID: os.Getpid(),
 	}}
-	store, err := audit.Open(filepath.Join(cfg.StateDir, fmt.Sprintf("audit-%d.db", cfg.Port)))
+	// 调用日志由网关推送给扩展保存，本机中继不再落盘。
+	s.gateway, err = gateway.New(gateway.Config{AuthenticateLocal: s.authenticate, WrapLocalRequest: s.wrapRequest, VerifyLocalKey: verifyKey, Grace: 3 * time.Second, PullTimeout: 5 * time.Second})
 	if err != nil {
-		return nil, fmt.Errorf("无法打开本机审计库: %w", err)
-	}
-	s.store = store
-	s.gateway, err = gateway.New(gateway.Config{AuthenticateLocal: s.authenticate, WrapLocalRequest: s.wrapRequest, VerifyLocalKey: verifyKey, Grace: 3 * time.Second, PullTimeout: 5 * time.Second, Audit: store})
-	if err != nil {
-		store.Close()
 		return nil, err
 	}
 	return s, nil
@@ -107,7 +100,6 @@ func NewServer(cfg Config) (*Server, error) {
 
 func (s *Server) Close() {
 	s.gateway.Close()
-	_ = s.store.Close()
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

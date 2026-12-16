@@ -9,7 +9,7 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 ## Core Architecture & Boundaries
 
 ### Tech Stack
-- **Server**: Go standard library HTTP, WebSocket, and pure-Go SQLite — compiles to a static binary with no CGO and runs in a minimal scratch Docker image
+- **Server**: Go standard library HTTP and WebSocket — compiles to a static binary with no CGO and runs in a minimal scratch Docker image
 - **Extension**: TypeScript, React, Vite, shadcn/ui, and Tailwind CSS on Manifest V3 for Chrome / Edge 116+
 
 ### Model & Semantics
@@ -50,3 +50,8 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 
 ### 2026-12-04 · Unified Package & Command Naming
 - Unified the npm package, CLI command, launcher, and copied MCP config under `cookie-tap` (replacing `cookietap-mcp`) while preserving full compatibility with existing keys, protocols, and state directories
+
+### 2026-12-16 · Call Logs Stored in the Extension
+- **Logs follow the browser**: Neither the local relay nor the remote server stores logs anymore. After each call, the record is pushed to the matching browser extension and stored in its local IndexedDB, so Local MCP and remote calls share one history that survives mode switches, idle relay shutdowns, and server restarts
+- **Adjustable limit**: Settings adds "Maximum log entries" (1000 by default); the oldest entries are deleted first once the limit is reached
+- **Lighter server**: Removed the SQLite dependency and `TAP_AUDIT_DB` / `--audit-db` (still accepted but ignored); the server only prints value-free call summaries to its standard log

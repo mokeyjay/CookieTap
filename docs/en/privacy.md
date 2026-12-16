@@ -11,8 +11,8 @@ CookieTap is an open-source developer tool that **runs entirely on your machine 
 | Policies, keys, connection settings, language | This browser profile's local extension storage | No browser account sync; profiles stay isolated |
 | Cookie values (reads & writes) | In-flight request memory only | Never cached or persisted by the extension or server |
 | HTTP / remote server key registry | Server memory (hashes only) | Server never stores plaintext access keys |
-| Local MCP access key | Your Agent host config + active relay memory | Used for local mutual verification; never written to relay state files or audit DBs |
-| Audit logs | Server memory (up to 2000 entries) or your SQLite DB | Records timestamp, key name, policy name, Cookie name, caller IP, status, and latency — **never Cookie values or plaintext keys** |
+| Local MCP access key | Your Agent host config + active relay memory | Used for local mutual verification; never written to relay state files or call logs |
+| Call logs | Browser extension storage (IndexedDB, 1000 entries by default, adjustable in Settings; oldest entries are deleted first) | Records timestamp, key name, policy name, Cookie name, caller IP, status, and latency — **never Cookie values or plaintext keys** |
 
 ---
 

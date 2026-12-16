@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/coder/websocket"
-	"github.com/mokeyjay/CookieTap/internal/audit"
 )
 
 const setBody = `{"policyId":"p1","cookie":{"url":"https://example.com/","name":"session","value":"WRITE_PRIVATE_VALUE","httpOnly":true}}`
@@ -69,7 +68,7 @@ func answerSet(t *testing.T, c *websocket.Conn) {
 	send(t, c, Message{Type: "set.res", ReqID: id, Cookie: &CookieRecord{Name: "session", Value: "WRITE_PRIVATE_VALUE", Domain: "example.com", Path: "/", CookieAttributes: CookieAttributes{Size: 26, HTTPOnly: true, Secure: true, HostOnly: true, Session: true, SameSite: "lax"}}})
 }
 func TestSetPolicyPermissionAndAudit(t *testing.T) {
-	app, ts, key := fixture(t)
+	_, ts, key := fixture(t)
 	c := connect(t, ts, "a", []Key{key})
 	if got := requestSet(ts, setBody); got.status != 403 {
 		t.Fatal(got)
@@ -86,10 +85,20 @@ func TestSetPolicyPermissionAndAudit(t *testing.T) {
 			t.Fatal(got.status, string(got.body))
 		}
 	}
-	page, err := app.cfg.Audit.Query(audit.Query{BrowserID: "a"})
-	data, _ := json.Marshal(page)
-	if err != nil || page.Total != 3 || page.Logs[0].Operation != "set" || strings.Contains(string(data), "WRITE_PRIVATE_VALUE") {
-		t.Fatal(page, err)
+	// 首次因未允许写入被拒，随后两次写入成功，共三条推送给浏览器 a。
+	rows := []AuditLog{receiveAudit(t, c), receiveAudit(t, c), receiveAudit(t, c)}
+	ok := 0
+	for _, row := range rows {
+		data, _ := json.Marshal(row)
+		if row.Operation != "set" || row.BrowserID != "a" || strings.Contains(string(data), "WRITE_PRIVATE_VALUE") {
+			t.Fatal(rows)
+		}
+		if row.Status == "ok" {
+			ok++
+		}
+	}
+	if ok != 2 {
+		t.Fatal(rows)
 	}
 	if got := requestSet(ts, `{"policyId":"outside","cookie":{"url":"https://example.com/","name":"session","value":"x"}}`); got.status != 403 {
 		t.Fatal(got)

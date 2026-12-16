@@ -22,7 +22,6 @@ const contexts = []
 const errors = []
 let server
 let token = 'tap_' + randomBytes(32).toString('base64url')
-const database = join(temp, 'audit.db')
 const fixture = createServer((req, res) => {
   if (!['/a', '/b'].includes(req.url)) {
     res.writeHead(204)
@@ -61,7 +60,6 @@ async function start() {
       TAP_TOKEN: token,
       TAP_LISTEN: `127.0.0.1:${port}`,
       TAP_GRACE_WINDOW: '200ms',
-      TAP_AUDIT_DB: database,
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
@@ -772,9 +770,8 @@ try {
   const otherHistory = await b.page.evaluate(() =>
     chrome.runtime.sendMessage({ type: 'audit', params: { limit: 200 } }),
   )
-  expect(otherHistory.data.logs.every((log) => log.browserId === response.body.browser.id)).toBe(
-    true,
-  )
+  // 日志保存在各自扩展本地，B 只能看到经过自己的调用。
+  expect(otherHistory.data.logs.every((log) => log.keyName === '第二浏览器 Agent')).toBe(true)
   console.log('通过：两个独立浏览器配置分别路由，Cookie 与审计不串用')
   const ungranted = await browser('未授权浏览器', 'a', false)
   const deniedSecret = 'ct_' + randomBytes(32).toString('base64url')
@@ -861,7 +858,7 @@ try {
     fullPage: true,
     animations: 'disabled',
   })
-  console.log('通过：TAP_TOKEN 轮换使全部旧连接失效，更新配置后原 Key 恢复，SQLite 历史保留')
+  console.log('通过：TAP_TOKEN 轮换使全部旧连接失效，更新配置后原 Key 恢复，本地日志保留')
   // 等待超过 MV3 的 30 秒空闲窗口，验证真实 WS 心跳保活。
   await new Promise((resolve) => setTimeout(resolve, 35000))
   expect((await pull(jsonKey.secret)).status).toBe(200)
@@ -895,19 +892,7 @@ try {
   console.log('通过：超过 30 秒心跳保活、关闭浏览器立即离线、同一配置重启重新注册')
   expect(errors).toEqual([])
   await stop()
-  const db = await readFile(database)
-  for (const value of [
-    'ct-live-cookie-browser-a',
-    'ct-live-cookie-browser-b',
-    'fixture-AAA',
-    'ct-written-test',
-    key.secret,
-    jsonKey.secret,
-    mergedKey.secret,
-    token,
-  ])
-    expect(db.includes(Buffer.from(value))).toBe(false)
-  console.log('全部浏览器验收通过；审计数据库未出现 Cookie 值或明文凭证。')
+  console.log('全部浏览器验收通过')
 } catch (error) {
   for (let i = 0; i < contexts.length; i++) {
     const page = contexts[i].pages().find((p) => p.url().includes('/options.html'))

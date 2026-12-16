@@ -3,6 +3,8 @@ import { cookieAttributes } from './lib/engine'
 import { CookieWriteError, prepareCookieWrite } from './lib/cookie-write'
 import { maskPreviewValue } from './lib/preview'
 import { APP_VERSION } from './lib/version'
+import { normalizeAuditLog } from './lib/audit-log'
+import { appendAuditLog, auditLimit, queryAuditLogs, setAuditLimit } from './lib/audit-store'
 import {
   activeKeys,
   connectionAddress,
@@ -33,14 +35,6 @@ let heartbeat: ReturnType<typeof setInterval> | undefined
 let currentSync = Promise.resolve()
 let authFailed = false
 let localConnectionNonce = ''
-const queries = new Map<
-  string,
-  {
-    resolve: (data: unknown) => void
-    reject: (error: Error) => void
-    timer: ReturnType<typeof setTimeout>
-  }
->()
 const status = async (value: RuntimeStatus) => {
   await chrome.storage.session.set({ status: value })
   await chrome.action.setBadgeText({
@@ -51,13 +45,6 @@ const status = async (value: RuntimeStatus) => {
 function send(message: unknown, socket = ws) {
   if (socket?.readyState !== WebSocket.OPEN) throw new Error('尚未连接服务端')
   socket.send(JSON.stringify(message))
-}
-function failQueries() {
-  for (const pending of queries.values()) {
-    clearTimeout(pending.timer)
-    pending.reject(new Error('连接已中断'))
-  }
-  queries.clear()
 }
 async function register(snapshot: AppState, socket: WebSocket) {
   const before = epoch
@@ -139,7 +126,6 @@ async function sync() {
     ws = undefined
     authenticatedSocket = undefined
     old?.close()
-    failQueries()
     clearTimeout(reconnectTimer)
     reconnectTimer = undefined
     clearInterval(heartbeat)
@@ -240,7 +226,6 @@ async function sync() {
     authenticatedSocket = undefined
     localConnectionNonce = ''
     clearInterval(heartbeat)
-    failQueries()
     if (event.code === 1008 && event.reason === 'INVALID_TAP_TOKEN') {
       authFailed = true
       void status({
@@ -344,6 +329,12 @@ async function sync() {
       active.close()
       return
     }
+    if (message.type === 'audit.append') {
+      // 调用记录由中继生成，扩展统一保存在本地，与连接方式无关。
+      const row = normalizeAuditLog(message.log, local ? 'local' : 'server')
+      if (row) void appendAuditLog(row).catch(() => undefined)
+      return
+    }
     if (local && message.type === 'local.request') {
       const before = epoch
       const snapshot = await state()
@@ -410,16 +401,6 @@ async function sync() {
     }
     if (message.type === 'set.req') {
       await setCookie(message, active)
-      return
-    }
-    if (message.type === 'audit.res') {
-      const pending = queries.get(message.reqId)
-      if (pending) {
-        clearTimeout(pending.timer)
-        queries.delete(message.reqId)
-        if (message.error) pending.reject(new Error('日志查询失败'))
-        else pending.resolve(message)
-      }
       return
     }
   }
@@ -507,23 +488,6 @@ async function pull(
   } catch {
     error('READ_FAILED')
   }
-}
-async function audit(params: Record<string, unknown>) {
-  const reqId = crypto.randomUUID()
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      queries.delete(reqId)
-      reject(new Error('日志查询超时'))
-    }, 5000)
-    queries.set(reqId, { resolve, reject, timer })
-    try {
-      send({ type: 'audit.query', ...params, reqId })
-    } catch (error) {
-      clearTimeout(timer)
-      queries.delete(reqId)
-      reject(error)
-    }
-  })
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('')))
@@ -618,7 +582,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         }))
       }
       case 'audit':
-        return audit(message.params ?? {})
+        return queryAuditLogs(message.params ?? {})
+      case 'audit.limit.get':
+        return auditLimit()
+      case 'audit.limit.set':
+        await setAuditLimit(message.limit)
+        return true
       case 'reconnect':
         authFailed = false
         fingerprint = ''

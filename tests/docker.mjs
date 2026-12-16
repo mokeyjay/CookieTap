@@ -4,8 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const release = JSON.parse(readFileSync(new URL('../version.json', import.meta.url), 'utf8'))
 const suffix = randomBytes(5).toString('hex')
-const name = 'cookietap-test-' + suffix,
-  volume = name + '-audit'
+const name = 'cookietap-test-' + suffix
 const token = 'tap_' + randomBytes(32).toString('base64url'),
   secret = 'ct_' + randomBytes(32).toString('base64url')
 const hash = createHash('sha256').update(secret).digest('hex')
@@ -104,7 +103,6 @@ async function connect(base) {
 }
 try {
   assert.equal(docker('run', '--rm', 'cookietap:local', 'version'), release.version)
-  docker('volume', 'create', volume)
   docker(
     'run',
     '-d',
@@ -117,10 +115,6 @@ try {
     'no-new-privileges:true',
     '-e',
     'TAP_TOKEN',
-    '-e',
-    'TAP_AUDIT_DB=/data/audit.db',
-    '--mount',
-    `type=volume,source=${volume},target=/data`,
     '-p',
     '127.0.0.1::8787',
     'cookietap:local',
@@ -143,6 +137,15 @@ try {
   assert.equal(response.status, 200)
   assert.equal(result.results.length, 1)
   assert(Array.isArray(result.results[0].value))
+  // 调用日志推送给扩展保存；服务端只在标准日志里留下不含原值的记录。
+  const pushed = await client.next('audit.append')
+  assert.equal(pushed.log.status, 'ok')
+  assert(!JSON.stringify(pushed).includes('docker-test-value'))
+  assert(!JSON.stringify(pushed).includes(secret))
+  const logs = docker('logs', name)
+  assert(logs.includes('调用记录'))
+  assert(!logs.includes('docker-test-value'))
+  assert(!logs.includes(secret))
   docker('exec', name, '/cookietap', 'healthcheck')
   assert.equal(docker('inspect', '--format', '{{.Config.User}}', name), '65532:65532')
   client.ws.close()
@@ -155,13 +158,8 @@ try {
     401,
   )
   client = await connect(base)
-  client.ws.send(JSON.stringify({ type: 'audit.query', reqId: 'history', limit: 50 }))
-  const history = await client.next('audit.res')
-  assert(history.total >= 1)
-  assert(!JSON.stringify(history).includes('docker-test-value'))
-  assert(!JSON.stringify(history).includes(secret))
   console.log(
-    'Docker 验收通过：scratch 单文件、非 root、只读根目录、真实 WS/HTTP、健康检查、SQLite 卷重启保留、无原值审计。',
+    'Docker 验收通过：scratch 单文件、非 root、只读根目录、真实 WS/HTTP、健康检查、重启后需重新注册、日志推送且无原值。',
   )
 } catch (error) {
   try {
@@ -181,8 +179,5 @@ try {
   socket?.close()
   try {
     docker('rm', '-f', name)
-  } catch {}
-  try {
-    docker('volume', 'rm', volume)
   } catch {}
 }

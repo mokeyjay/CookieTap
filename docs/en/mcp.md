@@ -126,7 +126,7 @@ Defaults work for almost everyone, but you can override them in your MCP `env` b
 | --- | --- | --- |
 | `COOKIETAP_KEY` | Required | Complete `ct_…` access key from the extension |
 | `COOKIETAP_RELAY_PORT` | `17877` | Local relay port (update **Local relay port** in extension Settings to match) |
-| `COOKIETAP_STATE_DIR` | OS user config dir / `CookieTap/mcp` | Directory for relay state file and SQLite audit log |
+| `COOKIETAP_STATE_DIR` | OS user config dir / `CookieTap/mcp` | Directory for the relay state file (call logs live in the browser extension) |
 | `COOKIETAP_IDLE_TIMEOUT` | `30s` | Wait time before exiting after the last client closes (`1s`–`1h`) |
 
 The default config directory depends on your OS: `~/Library/Application Support` on macOS, usually `~/.config` on Linux, and `%AppData%` on Windows. Permissions are locked down to your user account — don't paste state files into logs or share them.

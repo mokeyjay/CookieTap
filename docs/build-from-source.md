@@ -66,7 +66,6 @@ CGO_ENABLED=0 go build -o ./dist/cookietap ./cmd/cookietap
 | --- | --- |
 | `.local/tap-token` | 服务端接入密码（权限 `600`） |
 | `.local/cookietap` | 自动编译的服务端程序 |
-| `.local/audit.db` | SQLite 审计日志库 |
 
 - 按 `Ctrl+C` 停止服务；如果设置了环境变量 `TAP_TOKEN`，会优先于 `.local/tap-token`
 - 端口被占用时会直接提示报错，可用 `lsof -nP -iTCP:8787 -sTCP:LISTEN` 查看占用进程

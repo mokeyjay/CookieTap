@@ -66,7 +66,6 @@ On first run, it generates a `TAP_TOKEN` and reuses it across restarts. Files li
 | --- | --- |
 | `.local/tap-token` | Server password (mode `600`) |
 | `.local/cookietap` | Compiled server binary |
-| `.local/audit.db` | SQLite audit database |
 
 - Press `Ctrl+C` to stop; an explicit `TAP_TOKEN` env var overrides `.local/tap-token`
 - If the port is occupied, the script exits clearly (check with `lsof -nP -iTCP:8787 -sTCP:LISTEN`)

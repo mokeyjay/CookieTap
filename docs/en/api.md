@@ -109,7 +109,6 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 | `403` | `POLICY_DENIED` | Requested policy is outside this key's bindings |
 | `403` | `ORIGIN_DENIED` | Direct browser webpage request rejected |
 | `429` | `BUSY` | Too many concurrent reads for this browser |
-| `500` | `AUDIT_ERROR` | Failed to record audit log (unaudited Cookie values are withheld) |
 | `502` | `EXTENSION_ERROR` / `INVALID_RESPONSE` / `RESULT_LIMIT` | Extension read error, invalid payload, or result limit exceeded |
 | `503` | `BROWSER_OFFLINE` | Browser offline after the disconnect grace window |
 | `503` | `BROWSER_PAUSED` | Browser is paused |
@@ -203,7 +202,7 @@ Success returns `{"browser": {...}, "cookie": {...}}` with the actual attributes
 
 > [!WARNING]
 > **Writes are never merged or retried automatically.**
-> If a timeout, disconnect, or state change happens after dispatch, the API returns `SET_STATUS_UNKNOWN` (HTTP `504` / `502` / `409`); an audit write failure returns `500 AUDIT_ERROR`. In either case the Cookie **may have already been written** — call `/api/v1/pull` to verify before retrying.
+> If a timeout, disconnect, or state change happens after dispatch, the API returns `SET_STATUS_UNKNOWN` (HTTP `504` / `502` / `409`). In that case the Cookie **may have already been written** — call `/api/v1/pull` to verify before retrying.
 
 Additional write error codes:
 
@@ -264,6 +263,7 @@ $.items[?@.token].token
 ## Audit & Connection Guarantees
 
 - Every audit entry records timestamp, key name snapshot, operation (`pull` / `set`), Cookie names, matched policy names, caller IP, status, and latency — **never Cookie values or plaintext keys**
-- Key name snapshots survive renaming or deletion; log queries are always locked to the authenticated browser
+- Key name snapshots survive renaming or deletion
+- The server keeps no logs: each record is pushed to the browser extension that owns the key and stored there, so each browser only sees calls that went through it
 - Invalid `TAP_TOKEN` stops reconnect retries immediately with an explicit error; network drops retry automatically with exponential backoff
 - Connection replacements, policy edits, browser pause, and key revocation all discard stale in-flight results

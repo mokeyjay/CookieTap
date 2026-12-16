@@ -135,6 +135,9 @@ export function PolicyDialog({
     try {
       const policy = build()
       validatePolicy(policy)
+      // 权限请求必须直接来自本次点击；未授权时后台无法读取对应网站的 Cookie。
+      const accepted = await chrome.permissions.request({ origins: policy.allowedOrigins })
+      if (!accepted) throw new Error(t('网站尚未授权，无法测试'))
       const results = await rpc<PullResult[]>('preview', { policy })
       if (request === previewRequest.current) setPreview(results)
     } catch (error) {

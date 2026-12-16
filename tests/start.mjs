@@ -77,7 +77,6 @@ try {
   assert.match(token, /^tap_[A-Za-z0-9_-]{43}$/)
   assert(first.includes(token))
   assert.equal((await stat(tokenFile)).mode & 0o777, 0o600)
-  assert((await stat(join(data, 'audit.db'))).isFile())
   await authenticate(token)
   await stop()
   const second = await launch(undefined, [address.split(':')[1]])
@@ -114,7 +113,7 @@ try {
     await new Promise((resolve) => blocker.close(resolve))
   }
   console.log(
-    '启动脚本验收通过：异地启动、路径空格、密码复用、环境覆盖、SQLite、正常停止和端口占用提示。',
+    '启动脚本验收通过：异地启动、路径空格、密码复用、环境覆盖、正常停止和端口占用提示。',
   )
 } finally {
   await stop()

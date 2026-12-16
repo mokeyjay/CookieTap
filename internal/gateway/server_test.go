@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/mokeyjay/CookieTap/internal/audit"
 )
 
 const secret = "ct_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
@@ -41,7 +40,49 @@ func send(t *testing.T, c *websocket.Conn, v any) {
 		t.Fatal(err)
 	}
 }
+var (
+	auditMu      sync.Mutex
+	auditPending = map[*websocket.Conn][]AuditLog{}
+)
+
+// receive 读取下一条非日志推送的消息；途中收到的日志推送暂存，供 receiveAudit 按序取出。
 func receive(t *testing.T, c *websocket.Conn) map[string]json.RawMessage {
+	t.Helper()
+	for {
+		m := read(t, c)
+		if string(m["type"]) != `"audit.append"` {
+			return m
+		}
+		var row AuditLog
+		if err := json.Unmarshal(m["log"], &row); err != nil {
+			t.Fatal(err)
+		}
+		auditMu.Lock()
+		auditPending[c] = append(auditPending[c], row)
+		auditMu.Unlock()
+	}
+}
+func receiveAudit(t *testing.T, c *websocket.Conn) AuditLog {
+	t.Helper()
+	auditMu.Lock()
+	if rows := auditPending[c]; len(rows) > 0 {
+		auditPending[c] = rows[1:]
+		auditMu.Unlock()
+		return rows[0]
+	}
+	auditMu.Unlock()
+	for {
+		m := read(t, c)
+		if string(m["type"]) == `"audit.append"` {
+			var row AuditLog
+			if err := json.Unmarshal(m["log"], &row); err != nil {
+				t.Fatal(err)
+			}
+			return row
+		}
+	}
+}
+func read(t *testing.T, c *websocket.Conn) map[string]json.RawMessage {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -118,7 +159,7 @@ func waitOffline(t *testing.T, s *Server, id string) {
 }
 
 func TestPullEnvelopeAndAudit(t *testing.T) {
-	app, ts, key := fixture(t)
+	_, ts, key := fixture(t)
 	c := connect(t, ts, "browser-a", []Key{key})
 	ch := async(ts, "/api/v1/pull")
 	answer(t, c, `[{"key":"access_token","value":"PRIVATE_COOKIE_VALUE"}]`)
@@ -133,11 +174,11 @@ func TestPullEnvelopeAndAudit(t *testing.T) {
 	if len(body.Results) != 1 || string(body.Results[0].Value) != `[{"key":"access_token","value":"PRIVATE_COOKIE_VALUE"}]` {
 		t.Fatalf("数组节点被改变：%s", response.body)
 	}
-	page, err := app.cfg.Audit.Query(audit.Query{BrowserID: "browser-a"})
-	if err != nil || page.Total != 1 || page.Logs[0].KeyName != key.Name {
-		t.Fatal(page, err)
+	row := receiveAudit(t, c)
+	if row.KeyName != key.Name || row.BrowserID != "browser-a" || row.Status != "ok" || row.Operation != "pull" || len(row.ReturnedCookies) != 1 {
+		t.Fatal(row)
 	}
-	data, _ := json.Marshal(page)
+	data, _ := json.Marshal(row)
 	if strings.Contains(string(data), "PRIVATE_COOKIE_VALUE") || strings.Contains(string(data), secret) {
 		t.Fatal("审计泄露原值")
 	}
@@ -146,17 +187,14 @@ func TestPullEnvelopeAndAudit(t *testing.T) {
 	if got := request(ts, "/api/v1/pull"); got.status != 401 {
 		t.Fatalf("删除后仍有效：%s", got.body)
 	}
-	if err = app.cfg.Audit.Add(audit.Log{BrowserID: "browser-b", KeyHash: key.Hash, KeyName: key.Name, Status: "ok"}); err != nil {
-		t.Fatal(err)
+	// 旧版扩展仍会发送 audit.query，网关应返回空结果而不是断开连接。
+	send(t, c, Message{Type: "audit.query", ReqID: "history"})
+	if history := receive(t, c); string(history["total"]) != "0" || string(history["logs"]) != "[]" {
+		t.Fatal(history)
 	}
-	send(t, c, Message{Type: "audit.query", ReqID: "history", BrowserID: "browser-b", KeyName: "测试", KeyHashes: []string{key.Hash}})
-	history := receive(t, c)
-	if string(history["total"]) != "1" {
-		t.Fatal("删除后无法查询历史")
-	}
-	var logs []audit.Log
-	if err = json.Unmarshal(history["logs"], &logs); err != nil || len(logs) != 1 || logs[0].KeyName != key.Name || logs[0].BrowserID != "browser-a" {
-		t.Fatal("名称快照丢失或伪造浏览器参数突破隔离", logs, err)
+	send(t, c, Message{Type: "ping"})
+	if string(receive(t, c)["type"]) != `"pong"` {
+		t.Fatal("查询后连接被断开")
 	}
 }
 func TestEmptyAndFalseValues(t *testing.T) {
@@ -289,10 +327,6 @@ func TestAuthPolicyTimeoutAndIsolation(t *testing.T) {
 	m := receive(t, other)
 	if string(m["errors"]) == "[]" {
 		t.Fatal("跨浏览器覆盖 Key")
-	}
-	send(t, other, Message{Type: "audit.query", KeyHashes: []string{key.Hash}})
-	if string(receive(t, other)["total"]) != "0" {
-		t.Fatal("泄露其他浏览器日志")
 	}
 	app.Close()
 	if got := request(ts, "/api/v1/status"); got.status != 401 {

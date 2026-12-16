@@ -11,7 +11,7 @@
 | `cmd/cookietap` | HTTP 服务端 CLI、密码生成与健康检查命令 |
 | `cmd/cookietap-mcp`、`internal/mcpserver` | MCP 命令行入口与三个 MCP 工具 |
 | `internal/localrelay`、`npm/cookietap` | 本机共享中继、双向认证以及 npm 包模板 |
-| `internal/gateway`、`internal/audit` | HTTP / WebSocket 网关、请求调度与审计存储 |
+| `internal/gateway` | HTTP / WebSocket 网关、请求调度与调用日志推送 |
 | `extension/src` | 扩展管理页、弹窗、后台逻辑和策略引擎 |
 | `version.json` / `version.go` | 全局唯一版本号来源 |
 | `scripts`、`tests` | 构建脚本、图标生成、合规检查与集成测试 |

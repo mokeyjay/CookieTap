@@ -60,10 +60,10 @@ export interface PullResult {
   sameSite: string
   storeId?: string
 }
+export type AuditSource = 'local' | 'server'
 export interface AuditLog {
   id: number
   timestamp: number
-  browserId?: string
   browserAlias?: string
   keyHash?: string
   keyName?: string
@@ -74,6 +74,8 @@ export interface AuditLog {
   status: string
   latencyMs: number
   operation?: 'pull' | 'set'
+  /** 记录来自本机 MCP 中继还是远程服务；旧记录可能缺失。 */
+  source?: AuditSource
 }
 export interface RuntimeStatus {
   state: 'unconfigured' | 'connecting' | 'online' | 'offline' | 'auth_error' | 'error'

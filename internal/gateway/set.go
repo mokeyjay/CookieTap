@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/mokeyjay/CookieTap/internal/audit"
 )
 
 type CookieInput struct {
@@ -47,7 +45,7 @@ type SetResponse struct {
 func (s *Server) setCookie(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	hash, entry, e := s.identify(r)
-	row := audit.Log{KeyHash: hash, Operation: "set", Status: "unauthorized", UserAgent: r.UserAgent()}
+	row := AuditLog{KeyHash: hash, Operation: "set", Status: "unauthorized", UserAgent: r.UserAgent()}
 	row.CallerIP, _, _ = net.SplitHostPort(r.RemoteAddr)
 	if entry != nil {
 		row.BrowserID, row.KeyName = entry.BrowserID, entry.Key.Name
@@ -113,10 +111,7 @@ func (s *Server) setCookie(w http.ResponseWriter, r *http.Request) {
 	} else {
 		row.Status = "error"
 	}
-	if s.cfg.Audit.Add(row) != nil {
-		writeError(w, problem(500, "AUDIT_ERROR", "审计保存失败，写入状态可能已改变，请先读取确认"))
-		return
-	}
+	s.record(row)
 	if e != nil {
 		writeError(w, e)
 		return

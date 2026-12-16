@@ -11,7 +11,7 @@ Want to hack on CookieTap, run the test suite, or contribute? Here's the project
 | `cmd/cookietap` | HTTP server CLI, token generator, and healthcheck command |
 | `cmd/cookietap-mcp`, `internal/mcpserver` | MCP stdio entry point and the three MCP tools |
 | `internal/localrelay`, `npm/cookietap` | Shared local relay, mutual auth, and npm package template |
-| `internal/gateway`, `internal/audit` | HTTP / WebSocket gateway, request routing, and audit storage |
+| `internal/gateway` | HTTP / WebSocket gateway, request routing, and call-log push |
 | `extension/src` | Extension dashboard, popup, background worker, and policy engine |
 | `version.json` / `version.go` | Single source of truth for version numbers |
 | `scripts`, `tests` | Build scripts, icon generator, safety checks, and integration tests |

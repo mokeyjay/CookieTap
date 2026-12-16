@@ -10,16 +10,10 @@ services:
       TAP_LISTEN: 0.0.0.0:8787
       # 仅发布在宿主回环地址，默认只接受回环 Host；反向代理使用自定义域名时在 .env 中覆盖。
       TAP_ALLOWED_HOSTS: ${TAP_ALLOWED_HOSTS:-localhost,127.0.0.1}
-      TAP_AUDIT_DB: /data/audit.db
       TAP_GRACE_WINDOW: 3s
       TAP_PULL_TIMEOUT: 5s
-    volumes:
-      - audit:/data
     read_only: true
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-
-volumes:
-  audit:

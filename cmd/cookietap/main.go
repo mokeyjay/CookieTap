@@ -17,7 +17,6 @@ import (
 	"time"
 
 	cookietap "github.com/mokeyjay/CookieTap"
-	"github.com/mokeyjay/CookieTap/internal/audit"
 	"github.com/mokeyjay/CookieTap/internal/gateway"
 )
 
@@ -64,7 +63,8 @@ func run() error {
 	var port string
 	flags.StringVar(&port, "port", "", "监听端口（1–65535，覆盖 listen 中的端口）")
 	flags.StringVar(&port, "p", "", "监听端口的简写")
-	dbPath := flags.String("audit-db", env("TAP_AUDIT_DB", ""), "SQLite 审计文件；留空使用内存")
+	// 调用日志已改由扩展本地保存；保留旧参数避免已有启动命令报错。
+	legacyAuditDB := flags.String("audit-db", "", "已废弃：调用日志改由浏览器扩展保存，此参数将被忽略")
 	hostsFlag := flags.String("allowed-hosts", env("TAP_ALLOWED_HOSTS", ""), "允许的 Host，逗号分隔；* 表示不限制；留空时回环监听只接受回环 Host")
 	grace, err := time.ParseDuration(env("TAP_GRACE_WINDOW", "3s"))
 	if err != nil {
@@ -97,12 +97,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	store, err := audit.Open(*dbPath)
-	if err != nil {
-		return fmt.Errorf("审计存储初始化失败")
+	if *legacyAuditDB != "" || os.Getenv("TAP_AUDIT_DB") != "" {
+		slog.Warn("TAP_AUDIT_DB / --audit-db 已废弃并被忽略：调用日志改由浏览器扩展保存，服务端只输出到标准日志")
 	}
-	defer store.Close()
-	app, err := gateway.New(gateway.Config{Token: os.Getenv("TAP_TOKEN"), Grace: *graceFlag, PullTimeout: *timeoutFlag, Audit: store})
+	app, err := gateway.New(gateway.Config{Token: os.Getenv("TAP_TOKEN"), Grace: *graceFlag, PullTimeout: *timeoutFlag, Logger: slog.Default()})
 	if err != nil {
 		return err
 	}

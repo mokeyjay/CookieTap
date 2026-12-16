@@ -46,7 +46,6 @@ if [ -z "${TAP_TOKEN:-}" ]; then
   TAP_TOKEN="$(cat "$tap_token_file")"
 fi
 export TAP_TOKEN
-export TAP_AUDIT_DB="${TAP_AUDIT_DB:-$tap_data_dir/audit.db}"
 
-printf '服务端地址：http://%s\nTAP_TOKEN：%s\n审计文件：%s\n按 Ctrl+C 停止。\n' "$TAP_LISTEN" "$TAP_TOKEN" "$TAP_AUDIT_DB"
+printf '服务端地址：http://%s\nTAP_TOKEN：%s\n调用日志保存在浏览器扩展中，本终端仅输出运行日志。\n按 Ctrl+C 停止。\n' "$TAP_LISTEN" "$TAP_TOKEN"
 exec "$tap_binary" "$@"

@@ -72,12 +72,6 @@ type Message struct {
 	Cookie       *CookieRecord `json:"cookie,omitempty"`
 	Error        *APIError     `json:"error,omitempty"`
 	KeyHashes    []string      `json:"keyHashes,omitempty"`
-	KeyName      string        `json:"keyName,omitempty"`
-	Status       string        `json:"status,omitempty"`
-	From         int64         `json:"from,omitempty"`
-	To           int64         `json:"to,omitempty"`
-	Limit        int           `json:"limit,omitempty"`
-	Offset       int           `json:"offset,omitempty"`
 }
 
 type APIError struct {

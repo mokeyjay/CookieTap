@@ -18,18 +18,17 @@ Download the single-file `cookietap` binary for your platform from [GitHub Relea
 TAP_TOKEN='REPLACE_WITH_GENERATED_TOKEN' ./cookietap --port 8787
 ```
 
-By default, audit logs stay in memory (latest 2000 entries). Pass `--audit-db` or set `TAP_AUDIT_DB` to persist them to SQLite (its parent directory must exist and be writable).
+The server does not store call logs: after each call, the record is pushed to the matching browser extension and shown on its **Logs** page. The server only prints a value-free line to its standard log. The legacy `TAP_AUDIT_DB` / `--audit-db` options are deprecated and ignored with a warning.
 
 ### Configuration Reference
 
-Every option can be set via an environment variable or matching CLI flag (`--listen`, `--port` / `-p`, `--allowed-hosts`, `--audit-db`, `--grace-window`, `--pull-timeout`):
+Every option can be set via an environment variable or matching CLI flag (`--listen`, `--port` / `-p`, `--allowed-hosts`, `--grace-window`, `--pull-timeout`):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `TAP_TOKEN` | Required | Shared password for extensions connecting to the server (separate from access keys) |
 | `TAP_LISTEN` | `127.0.0.1:8787` | Listen address and port |
 | `TAP_ALLOWED_HOSTS` | Empty | Allowed Host names, comma-separated without ports (`*` disables checks). When empty on loopback, only `localhost` / `127.0.0.1` / `::1` are accepted |
-| `TAP_AUDIT_DB` | Empty | SQLite file path; leave empty for in-memory audit (max 2000 entries) |
 | `TAP_GRACE_WINDOW` | `3s` | Reconnect grace period after browser disconnect (`0`–`1m`) |
 | `TAP_PULL_TIMEOUT` | `5s` | Extension read/write response timeout (`> 0` and `≤ 1m`) |
 | `TAP_HEALTH_ADDRESS` | `127.0.0.1:8787` | Target address for `cookietap healthcheck` |
@@ -56,11 +55,8 @@ docker compose logs -f
 **Container highlights:**
 
 - Publishes `127.0.0.1:8787` by default, running as non-root (`65532:65532`) with a read-only root filesystem
-- Persists audit logs in the `audit` named volume at `/data/audit.db` (`docker compose down` keeps data; `down -v` deletes it)
+- Needs no volume: call logs live in the browser extension, and `docker compose logs` only contains runtime logs
 - To change the host port, edit the left side of the port mapping (e.g. `127.0.0.1:8788:8787`); if changing the container listen port, update `TAP_HEALTH_ADDRESS` too
-
-> [!TIP]
-> Stop the service or use SQLite's online backup before backing up `audit.db` — avoid copying the file while writes are active.
 
 ---
 
@@ -89,7 +85,7 @@ Additional notes:
 
 ## Rotating `TAP_TOKEN`
 
-You can rotate `TAP_TOKEN` anytime without losing policies, access keys, or SQLite audit logs:
+You can rotate `TAP_TOKEN` anytime without losing policies, access keys, or call logs:
 
 1. Generate a new value with `./cookietap token` (or `docker run --rm ... token` — this only prints a candidate without modifying a running process)
 2. Update `TAP_TOKEN` in your env or `.env` and restart the server (`docker compose up -d --force-recreate` for Compose)

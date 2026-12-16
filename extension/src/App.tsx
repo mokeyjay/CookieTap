@@ -407,7 +407,7 @@ export function App() {
                 />
               </Card>
             ))}
-          {section === 'audit' && <AuditPanel online={connected} />}
+          {section === 'audit' && <AuditPanel />}
           {section === 'settings' && <SettingsPanel data={data} onSaved={reload} />}
           {section === 'about' && <AboutPanel data={data} granted={granted} />}
         </div>

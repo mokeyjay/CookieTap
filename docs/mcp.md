@@ -100,7 +100,7 @@ cookie-tap --version
 - **版本隔离**：升级前请先关掉正在用 CookieTap 的 Agent，等旧中继退出后再启动新版。
 
 > [!NOTE]
-> 访问密钥保存在 Agent 宿主的 MCP 配置文件里，中继只在运行期内存中暂存它用于校验，不会写入磁盘状态文件或审计日志。不过，工具返回给 Agent 的 Cookie 可能会进入模型上下文和对话历史，请按所用 Agent 平台的设置管理数据保留。详见 [隐私说明](privacy.md)。
+> 访问密钥保存在 Agent 宿主的 MCP 配置文件里，中继只在运行期内存中暂存它用于校验，不会写入磁盘状态文件或调用日志。不过，工具返回给 Agent 的 Cookie 可能会进入模型上下文和对话历史，请按所用 Agent 平台的设置管理数据保留。详见 [隐私说明](privacy.md)。
 
 ---
 
@@ -126,7 +126,7 @@ cookie-tap --version
 | --- | --- | --- |
 | `COOKIETAP_KEY` | 必填 | 扩展生成的完整 `ct_…` 访问密钥 |
 | `COOKIETAP_RELAY_PORT` | `17877` | 本机中继端口；修改时同步改扩展设置里的 **本机中继端口** |
-| `COOKIETAP_STATE_DIR` | 系统用户配置目录 / `CookieTap/mcp` | 存放中继状态文件和 SQLite 审计日志的目录 |
+| `COOKIETAP_STATE_DIR` | 系统用户配置目录 / `CookieTap/mcp` | 存放中继状态文件的目录（调用日志保存在浏览器扩展中） |
 | `COOKIETAP_IDLE_TIMEOUT` | `30s` | 所有客户端关闭后的等待退出时间（`1s`–`1h`） |
 
 默认配置目录按系统而定：macOS 在 `~/Library/Application Support`，Linux 通常在 `~/.config`，Windows 在 `%AppData%`。目录和状态文件仅限当前用户访问，请勿把状态文件内容发到日志或分享给别人。

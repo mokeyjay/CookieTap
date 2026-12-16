@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"reflect"
@@ -18,14 +19,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
-	"github.com/mokeyjay/CookieTap/internal/audit"
 	"golang.org/x/sync/singleflight"
 )
 
 type Config struct {
 	Token              string
 	Grace, PullTimeout time.Duration
-	Audit              *audit.Store
+	// Logger 非空时把每条调用记录输出为运维日志。
+	Logger *slog.Logger
 	// 本地 MCP 复用网关调度，由钩子补充连接认证、逐请求签名和每密钥注册证明。
 	AuthenticateLocal func(context.Context, *websocket.Conn, *Message) error
 	WrapLocalRequest  func(string, string, map[string]any) (any, error)
@@ -87,13 +88,6 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Grace < 0 {
 		return nil, fmt.Errorf("闪断窗口不能为负数")
-	}
-	if cfg.Audit == nil {
-		var err error
-		cfg.Audit, err = audit.Open("")
-		if err != nil {
-			return nil, err
-		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{cfg: cfg, ctx: ctx, cancel: cancel, browsers: map[string]*browserState{}, keys: map[string]*route{}, changed: make(chan struct{})}, nil
@@ -317,16 +311,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		case "audit.query":
-			// 查询身份只取已认证连接，忽略消息中可能伪造的 browserId。
-			page, e := s.cfg.Audit.Query(audit.Query{BrowserID: b.ID, KeyHashes: m.KeyHashes, KeyName: m.KeyName, Status: m.Status, From: m.From, To: m.To, Limit: m.Limit, Offset: m.Offset})
-			if e != nil {
-				if c.send(map[string]any{"type": "audit.res", "reqId": m.ReqID, "error": map[string]string{"code": "AUDIT_ERROR", "message": "日志查询失败"}}) != nil {
-					return
-				}
-			} else {
-				if c.send(map[string]any{"type": "audit.res", "reqId": m.ReqID, "total": page.Total, "logs": page.Logs}) != nil {
-					return
-				}
+			// 日志已改由扩展本地保存；旧版扩展仍可能查询，返回空结果避免断开连接。
+			if c.send(map[string]any{"type": "audit.res", "reqId": m.ReqID, "total": 0, "logs": []any{}}) != nil {
+				return
 			}
 		default:
 			return
@@ -484,7 +471,7 @@ func (s *Server) ready(ctx context.Context, hash string, entry *route) (*client,
 func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	hash, entry, e := s.identify(r)
-	row := audit.Log{KeyHash: hash, Operation: "pull", Status: "unauthorized", UserAgent: r.UserAgent()}
+	row := AuditLog{KeyHash: hash, Operation: "pull", Status: "unauthorized", UserAgent: r.UserAgent()}
 	row.CallerIP, _, _ = net.SplitHostPort(r.RemoteAddr)
 	if entry != nil {
 		row.BrowserID = entry.BrowserID
@@ -572,10 +559,7 @@ func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	row.LatencyMS = time.Since(started).Milliseconds()
-	if err := s.cfg.Audit.Add(row); err != nil {
-		writeError(w, problem(500, "AUDIT_ERROR", "审计写入失败"))
-		return
-	}
+	s.record(row)
 	if e == nil {
 		s.mu.RLock()
 		e = s.currentLocked(hash, entry, servingClient, servingEpoch)

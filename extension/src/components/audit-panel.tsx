@@ -27,7 +27,9 @@ export const auditLabels: Record<string, string> = {
   error: '错误',
 }
 
-export function AuditPanel({ online }: { online: boolean }) {
+const sourceLabels = { local: '本地 MCP', server: '远程服务' } as const
+
+export function AuditPanel() {
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -66,18 +68,13 @@ export function AuditPanel({ online }: { online: boolean }) {
       if (request === sequence.current) setPending(false)
     }
   }
+  // 日志保存在扩展本地，无需连接中继即可查看。
   useEffect(() => {
-    if (online) void load(0)
-    else {
-      setLogs([])
-      setTotal(0)
-      setOffset(0)
-      setPending(false)
-    }
+    void load(0)
     return () => {
       sequence.current++
     }
-  }, [online])
+  }, [])
   return (
     <div className="space-y-4">
       <form
@@ -103,7 +100,7 @@ export function AuditPanel({ online }: { online: boolean }) {
             options={{ all: '全部状态', ...auditLabels }}
             className="w-full"
           />
-          <Button type="submit" disabled={pending || !online}>
+          <Button type="submit" disabled={pending}>
             <Search />
             {pending ? t('查询中…') : t('查询')}
           </Button>
@@ -133,9 +130,7 @@ export function AuditPanel({ online }: { online: boolean }) {
       </form>
       <ErrorAlert error={error} />
       <Card className="gap-0 overflow-hidden py-0 shadow-none">
-        {!online ? (
-          <EmptyState title={t('尚未连接')} />
-        ) : !logs.length ? (
+        {!logs.length ? (
           <EmptyState title={pending ? t('查询中…') : t('暂无记录')} />
         ) : (
           <Table>
@@ -147,6 +142,7 @@ export function AuditPanel({ online }: { online: boolean }) {
                 <TableHead>Cookie</TableHead>
                 <TableHead>{t('策略')}</TableHead>
                 <TableHead>{t('调用方')}</TableHead>
+                <TableHead>{t('来源')}</TableHead>
                 <TableHead>{t('状态')}</TableHead>
                 <TableHead className="text-right">{t('耗时')}</TableHead>
               </TableRow>
@@ -169,6 +165,9 @@ export function AuditPanel({ online }: { online: boolean }) {
                     {log.matchedPolicies.join('、') || '—'}
                   </TableCell>
                   <TableCell className="font-mono text-xs">{log.callerIp || '—'}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {log.source ? t(sourceLabels[log.source]) : '—'}
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={
@@ -199,7 +198,7 @@ export function AuditPanel({ online }: { online: boolean }) {
             variant="outline"
             size="icon-sm"
             aria-label={t('上一页')}
-            disabled={pending || !online || offset === 0}
+            disabled={pending || offset === 0}
             onClick={() => void load(Math.max(0, offset - 50))}
           >
             <ChevronLeft />
@@ -212,7 +211,7 @@ export function AuditPanel({ online }: { online: boolean }) {
             variant="outline"
             size="icon-sm"
             aria-label={t('下一页')}
-            disabled={pending || !online || offset + 50 >= total}
+            disabled={pending || offset + 50 >= total}
             onClick={() => void load(offset + 50)}
           >
             <ChevronRight />

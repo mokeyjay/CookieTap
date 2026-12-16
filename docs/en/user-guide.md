@@ -155,7 +155,7 @@ See [API reference · POST /api/v1/set](api.md#post-apiv1set) for full fields an
 | Control | What it does |
 | --- | --- |
 | **Pause / Resume** | Blocks all reads and writes for every key in this browser while keeping logs viewable; persists across restarts. Shown only while connected |
-| **Logs** | Lists reads and writes for this browser, filterable by key name, status, and time range (start inclusive, end exclusive). Never stores Cookie values or plaintext keys |
+| **Logs** | Lists reads and writes for this browser, filterable by key name, status, and time range (start inclusive, end exclusive), and shows whether each call came through Local MCP or a remote service. Logs are stored in the extension, so they stay viewable after switching connection modes or when no relay is running. Up to 1000 entries are kept by default (adjust in **Settings → Maximum log entries**); the oldest entries are deleted first. Never stores Cookie values or plaintext keys |
 | **Settings** | Switch connection mode, port / server URL, browser alias, and language (Simplified Chinese / English updates live without reconnecting) |
 | **About** | Shows version, connection & access status, endpoint, policy/key counts, and last connected time |
 
