@@ -342,10 +342,18 @@ try {
     'set_cookie',
   ])
   assert.equal(JSON.stringify(tools).includes('COOKIETAP_KEY'), false)
-  assert.equal((await first.tool('get_status')).structuredContent.online, true)
+  const status = (await first.tool('get_status')).structuredContent
+  assert.equal(status.online, true)
+  // Agent 可以知道有哪些策略，但只限自己的密钥。
+  assert.deepEqual(status.policies, [
+    { id: 'read', name: '只读', type: 'cookie', enabled: true, allowWrite: false },
+  ])
   const pulled = await first.tool('pull_cookies')
   assert.equal(pulled.structuredContent.results.length, 1)
   assert.equal(pulled.structuredContent.results[0].value, cookieValue)
+  assert.deepEqual(pulled.structuredContent.policies, [
+    { policyId: 'read', policyName: '只读', status: 'ok' },
+  ])
   assert.equal((await first.tool('pull_cookies', { policy: '可写' })).isError, true)
   const write = {
     policyId: 'write',
@@ -505,7 +513,7 @@ try {
     changedValue,
   )
   await page.getByRole('button', { name: '设置', exact: true }).click()
-  await expect(page.getByRole('combobox', { name: '连接方式' })).toContainText('本地 MCP')
+  await expect(page.getByRole('radio', { name: '本地 MCP', exact: true })).toBeChecked()
   await expect(page.getByLabel('TAP_TOKEN', { exact: true })).toHaveCount(0)
   await mkdir(join(root, 'dist/screenshots'), { recursive: true })
   await page.screenshot({ path: join(root, 'dist/screenshots/mcp-settings.png'), fullPage: true })

@@ -47,7 +47,7 @@ cookie-tap --version
 
 ### 3. Connect your Agent
 
-Open the key's action menu, click **Copy MCP configuration**, paste it into your Agent's MCP settings (Cursor, Claude Code, etc.), and reload — the extension connects automatically.
+Click **Copy MCP configuration** next to the key, paste it into your Agent's MCP settings (Cursor, Claude Code, etc.), and reload — the extension connects automatically.
 
 > 💡 Need the HTTP API, a standalone binary, or Docker? Check out the [API reference](docs/en/api.md) and [Deployment guide](docs/en/deployment.md).
 

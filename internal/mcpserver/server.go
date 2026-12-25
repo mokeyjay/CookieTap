@@ -35,11 +35,11 @@ func New(caller Caller) *mcp.Server {
 		Instructions: "按当前 MCP 配置的访问密钥读取浏览器 Cookie。工具无法修改密钥或扩大策略范围。Cookie 是敏感凭证，仅在任务需要时读取，不要在日志或解释中展示。写入结果不确定时先读取确认，禁止盲目重试。",
 	})
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}
-	mcp.AddTool(s, &mcp.Tool{Name: "get_status", Description: "查询当前配置密钥关联浏览器的在线、暂停状态。", Annotations: readOnly},
+	mcp.AddTool(s, &mcp.Tool{Name: "get_status", Description: "查询当前配置密钥关联浏览器的在线、暂停状态，以及密钥可用的策略（名称、类型、是否启用、是否允许写入）。不读取 Cookie。", Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 			return result(caller.Call(ctx, "/api/v1/status", http.MethodGet, nil))
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "pull_cookies", Description: "实时读取当前配置密钥授权策略匹配的 Cookie 或 JSONPath 提取结果，不缓存。可用 policy 限定策略 ID 或名称。", Annotations: readOnly},
+	mcp.AddTool(s, &mcp.Tool{Name: "pull_cookies", Description: "实时读取当前配置密钥授权策略匹配的 Cookie 或 JSONPath 提取结果，不缓存。可用 policy 限定策略 ID 或名称，可用策略见 get_status。返回的 policies 说明每条策略的结果：ok 有结果；no_match 没有符合条件的 Cookie，用户可能未登录；extract_failed 找到 Cookie 但未能解码或提取字段；not_authorized 需用户在扩展中授权网站；disabled 策略已停用。后两种情况请告知用户处理，不要反复重试。", Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input PullInput) (*mcp.CallToolResult, any, error) {
 			path := "/api/v1/pull"
 			if input.Policy != "" {

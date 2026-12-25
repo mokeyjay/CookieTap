@@ -412,3 +412,42 @@ func TestChinesePolicyNamesUseCharacterLimit(t *testing.T) {
 		t.Fatalf("中文名称被误按字节数拒绝：%d %s", got.status, got.body)
 	}
 }
+
+func TestPolicyListAndOutcomes(t *testing.T) {
+	_, ts, key := fixture(t)
+	key.Policies = append(key.Policies, Policy{ID: "p2", Name: "停用", AllowWrite: true, Disabled: true})
+	c := connect(t, ts, "a", []Key{key})
+	got := request(ts, "/api/v1/status")
+	var status struct{ Policies []PolicyInfo }
+	if json.Unmarshal(got.body, &status) != nil || len(status.Policies) != 2 ||
+		status.Policies[0] != (PolicyInfo{ID: "p1", Name: "策略", Type: "json_extract", Enabled: true}) ||
+		status.Policies[1] != (PolicyInfo{ID: "p2", Name: "停用", Type: "cookie", AllowWrite: true}) {
+		t.Fatalf("策略列表错误：%s", got.body)
+	}
+	reply := func(message Message) httpResult {
+		ch := async(ts, "/api/v1/pull")
+		request := receive(t, c)
+		json.Unmarshal(request["reqId"], &message.ReqID)
+		message.Type = "pull.res"
+		send(t, c, message)
+		return <-ch
+	}
+	// 名称以注册信息为准，不采信回包。
+	got = reply(Message{Policies: []PolicyStatus{{PolicyID: "p1", PolicyName: "伪造", Status: "no_match"}, {PolicyID: "p2", Status: "disabled"}}})
+	var pulled PullResponse
+	if got.status != 200 || json.Unmarshal(got.body, &pulled) != nil || len(pulled.Policies) != 2 ||
+		pulled.Policies[0] != (PolicyStatus{PolicyID: "p1", PolicyName: "策略", Status: "no_match"}) {
+		t.Fatalf("策略状态错误：%d %s", got.status, got.body)
+	}
+	if got = reply(Message{}); got.status != 200 || strings.Contains(string(got.body), `"policies"`) {
+		t.Fatalf("旧版扩展应省略策略状态：%d %s", got.status, got.body)
+	}
+	for _, bad := range [][]PolicyStatus{{{PolicyID: "other", Status: "ok"}}, {{PolicyID: "p1", Status: "unknown"}}, {{PolicyID: "p1", Status: "ok"}, {PolicyID: "p1", Status: "ok"}}} {
+		if got = reply(Message{Policies: bad}); got.status != 502 {
+			t.Fatalf("应拒绝无效策略状态：%d %s", got.status, got.body)
+		}
+	}
+	if got = reply(Message{Error: &APIError{Code: "RESULT_LIMIT"}}); got.status != 502 || !strings.Contains(string(got.body), "RESULT_LIMIT") {
+		t.Fatalf("超限原因丢失：%d %s", got.status, got.body)
+	}
+}

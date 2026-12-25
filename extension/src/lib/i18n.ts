@@ -194,6 +194,27 @@ const english: Record<string, string> = {
   后缀: 'Ends with',
   精确: 'Exact',
   正则: 'Regex',
+  网站及子域名: 'Site and subdomains',
+  指定名称: 'Any of',
+  '请填写完整域名，例如 example.com': 'Enter a full domain, e.g. example.com',
+  '扩大到上级域名 {site}': 'Widen to parent domain {site}',
+  '多个名称用逗号分隔，命中任意一个即可': 'Separate names with commas; any one of them matches',
+  '读取中…': 'Reading…',
+  从浏览器选择: 'Pick from browser',
+  收起列表: 'Hide list',
+  '该网站范围内没有 Cookie': 'No Cookies within this site scope',
+  '网站尚未授权，无法读取 Cookie': 'Site access not granted, cannot read Cookies',
+  '排除 Cookie 名称': 'Exclude Cookie names',
+  不排除: 'None',
+  全部: 'All',
+  可写: 'Writable',
+  '允许写入时，必须限定 Cookie 名称': 'Set a Cookie name before allowing writes',
+  '保存后，这些密钥将获得写入权限：{names}': 'After saving, these keys can write Cookies: {names}',
+  '修改会影响已绑定的密钥：{names}': 'Changes affect these bound keys: {names}',
+  '找到了 Cookie，但未能解码或提取字段':
+    'Cookies were found, but the field could not be decoded or extracted',
+  网站尚未授权: 'Site access not granted',
+  '为 {site} 新建策略': 'New policy for {site}',
   '扩展后台暂不可用，请刷新重试': 'Extension background unavailable — reload and try again',
   '操作失败，请重试': 'Operation failed — please try again',
   操作失败: 'Operation failed',
@@ -257,6 +278,119 @@ const english: Record<string, string> = {
   连接配置无效: 'Invalid connection settings',
   '请先恢复当前浏览器，再测试策略': 'Resume this browser before testing a policy',
   未知操作: 'Unknown action',
+  '三步让 Agent 用上你的登录状态': 'Let your Agent use your sign-ins in three steps',
+  '交给 Agent 或脚本使用，每个密钥只能访问它绑定的策略':
+    'For Agents and scripts — each key can only use the policies bound to it',
+  '创建密钥并绑定策略，再把它交给 Agent':
+    'Create a key, bind policies to it, then give it to your Agent',
+  '复制密钥的 MCP 配置，粘贴到 Agent 里': 'Copy the key’s MCP configuration into your Agent',
+  '密钥需要绑定策略，请先新建一条策略': 'A key needs at least one policy — create a policy first',
+  '把策略绑定到密钥，不同 Agent 可以用不同的密钥':
+    'Bind policies to a key; use a separate key for each Agent',
+  '版本、连接状态和开源信息': 'Version, connection status, and open source information',
+  '规定 Agent 能读取哪些网站的哪些 Cookie':
+    'Decide which cookies on which sites your Agent can read',
+  '谁在什么时候读写了哪些 Cookie，不记录 Cookie 的值':
+    'Who read or wrote which cookies, and when. Cookie values are never logged',
+  '连接方式、日志数量和界面语言': 'Connection, log size, and display language',
+  '选择网站和 Cookie，决定 Agent 能读到什么':
+    'Choose a site and its cookies to decide what your Agent can read',
+  '配置 Agent': 'Configure your Agent',
+  '让 Agent 按策略使用浏览器的 Cookie': 'Policy-controlled browser cookies for your Agent',
+  'Agent 或脚本调用后，记录会出现在这里': 'Requests from Agents and scripts will appear here',
+  '使用该密钥时，只能访问这里勾选的策略': 'This key can only use the policies you select here',
+  '{time} 过期': 'Expires {time}',
+  可访问: 'Can access',
+  未绑定策略: 'No policies bound',
+  永不过期: 'Never expires',
+  'Cookie 的值是 JSON 时，可以只返回其中一个字段，不把整个 Cookie 交给 Agent':
+    'If the cookie value is JSON, return just one field instead of the whole cookie',
+  '不填则返回该网站的全部 Cookie。不确定填什么，可以从浏览器选择':
+    'Leave empty to return every cookie on this site. Not sure? Pick from your browser',
+  '保存前先看看能读到什么，Cookie 的值会打码显示':
+    'See what would be returned before you save. Cookie values are masked',
+  '保存后，Agent 可以': 'Once saved, your Agent can',
+  '保存后，到「密钥」页把策略绑定到密钥。Agent 使用该密钥时，只能读到已绑定策略选中的 Cookie。':
+    'After saving, bind the policy to a key on the Keys page. An Agent using that key can only read cookies selected by its bound policies.',
+  '全部 Cookie 里通常包含登录凭证，建议只选 Agent 用得到的':
+    'All cookies usually include sign-in credentials. Select only the ones your Agent needs',
+  写入权限: 'Write access',
+  '填好网站、选好 Cookie 名称就能用。设置了多个条件时，必须全部符合才会返回。':
+    'A site and cookie names are all you need. If you set several conditions, a cookie must meet all of them.',
+  '字段在 JSON 中的位置，$ 代表最外层': 'Where the field is in the JSON; $ is the outermost level',
+  '必须同时限定 Cookie 名称': 'Requires cookie names to be set',
+  提取字段: 'Extract a field',
+  '方便自己辨认，Agent 也会看到，例如「GitHub 登录」':
+    'Helps you recognize it; your Agent sees it too, e.g. “GitHub sign-in”',
+  '没有符合条件的 Cookie': 'No cookies meet these conditions',
+  '浏览器会按这个范围询问你是否允许读取。根据域名自动生成，一般不用改':
+    'Your browser asks for permission to read these sites. Generated from the domain; usually no need to change it',
+  '策略规定 Agent 能读取哪些 Cookie': 'A policy decides which cookies your Agent can read',
+  访问网站: 'Access site',
+  读取和写入: 'Read and write',
+  还没有填写域名: 'No domain yet',
+  进一步筛选: 'More filters',
+  '都可以留空，填写后只会让范围变小': 'All optional. Each one only narrows the policy',
+  '默认只读。只有需要 Agent 修改登录状态时才打开':
+    'Read-only by default. Turn on only if your Agent needs to change cookies',
+  '全部 Cookie': 'All cookies',
+  浏览器还没有允许扩展读取这个网站:
+    'The browser has not allowed the extension to read this site yet',
+  常用: 'Common',
+  按文本匹配: 'Match as text',
+  'Agent 和浏览器在同一台电脑上时使用，无需部署服务':
+    'For an Agent on the same computer as this browser; no server needed',
+  有多个浏览器时用来区分: 'Tells your browsers apart',
+  '连接你部署的 CookieTap 服务，脚本和其他设备也能调用':
+    'Connect to a CookieTap server you host; scripts and other devices can use it too',
+  '需与 Agent 的 MCP 配置一致，端口没有冲突时不用改':
+    'Must match your Agent’s MCP configuration. Change it only if the port is taken',
+  '{hint}。对照的是 Cookie 自带的域名，开头可能有点，例如 .example.com':
+    '{hint}. Compared with the cookie’s own domain, which may start with a dot, e.g. .example.com',
+  '{site} 及其所有子域名': '{site} and all its subdomains',
+  '仅 {site} 这个域名': '{site} only',
+  以这段文字开头才算匹配: 'Matches if it starts with this text',
+  以这段文字结尾才算匹配: 'Matches if it ends with this text',
+  '使用 RE2 正则表达式匹配': 'Matches this RE2 regular expression',
+  '匹配 {site} 和它的所有子域名，例如 a.{site}':
+    'Matches {site} and all its subdomains, such as a.{site}',
+  '只匹配 {site}': 'Matches {site} only',
+  '只匹配 {site} 本身，a.{site} 这样的子域名不算':
+    'Matches {site} itself, not subdomains such as a.{site}',
+  只返回字段: 'Return only the field',
+  含有这段文字就算匹配: 'Matches if it contains this text',
+  '填写网站域名，也可以直接粘贴网址': 'Enter a site’s domain, or paste its URL',
+  字段值: 'Field value',
+  必须完全相同才算匹配: 'Must be exactly the same',
+  排除: 'Exclude',
+  仅这个域名: 'This domain only',
+  策略说明: 'About policies',
+  '等待 Agent 启动': 'Waiting for Agent',
+  '启动已配置 CookieTap MCP 的 Agent 后会自动连接，无需其他操作':
+    'Connects automatically once an Agent with CookieTap MCP starts. Nothing else to do',
+  密钥未匹配: 'Key mismatch',
+  选择日期和时间: 'Choose date and time',
+  小时: 'Hour',
+  分钟: 'Minute',
+  清除: 'Clear',
+  完成: 'Done',
+  '已选 {count} / {total}': '{count} of {total} selected',
+  清空已选: 'Clear selection',
+  搜索策略: 'Search policies',
+  '搜索策略名称、域名或 Cookie': 'Search by policy, domain, or cookie',
+  只看已选: 'Selected only',
+  '找到 {count} 条': '{count} found',
+  全部勾选: 'Select all',
+  没有找到匹配的策略: 'No matching policies',
+  还没有勾选策略: 'No policies selected',
+  'Agent 可以访问已授权的 Cookie': 'Your Agent can access authorized cookies',
+  '已暂停，Agent 无法访问 Cookie': 'Paused — your Agent cannot access cookies',
+  最近调用: 'Recent requests',
+  '{label}：{text}': '{label}: {text}',
+  '包含“{text}”': 'contains “{text}”',
+  '以“{text}”开头': 'starts with “{text}”',
+  '以“{text}”结尾': 'ends with “{text}”',
+  '符合正则 {text}': 'matches regex {text}',
 }
 
 let language: Language = 'zh-CN'

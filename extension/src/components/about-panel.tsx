@@ -1,12 +1,11 @@
 import { t } from '@/lib/i18n'
 import { ExternalLink, FileText } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { APP_VERSION } from '@/lib/version'
-import { dateText, statusLabels } from '@/lib/client'
+import { ConnectionPill } from '@/components/panel-helpers'
+import { dateText } from '@/lib/client'
 import { httpAddress } from '@/lib/storage'
 import { connectionAddress, connectionMode } from '@/lib/local-mcp'
 import type { AppState } from '@/lib/types'
@@ -46,30 +45,22 @@ export function AboutPanel({
     ['最近连接', data.status.lastConnected ? dateText(data.status.lastConnected) : t('从未连接')],
   ]
   return (
-    <Card className="max-w-xl shadow-none">
-      <CardContent className="space-y-5">
-        <div className="flex items-center gap-3">
-          <BrandLogo className="size-8" />
-          <span className="text-xl font-semibold">CookieTap</span>
-          <Badge variant="secondary" className="ml-auto">
-            v{APP_VERSION}
-          </Badge>
+    <Card className="max-w-2xl overflow-hidden pt-0 shadow-xs">
+      <div className="flex items-center gap-4 border-b bg-muted/60 px-6 py-6">
+        <BrandLogo className="size-14" />
+        <div className="space-y-1">
+          <p className="text-xl font-semibold">CookieTap</p>
+          <p className="text-sm text-muted-foreground">{t('让 Agent 按策略使用浏览器的 Cookie')}</p>
         </div>
-        <Separator />
+        <span className="ml-auto self-start text-sm text-muted-foreground">v{APP_VERSION}</span>
+      </div>
+      <CardContent className="space-y-5">
         <Table>
           <TableBody>
             <TableRow>
               <TableCell className="text-muted-foreground">{t('连接状态')}</TableCell>
-              <TableCell className="text-right">
-                <Badge
-                  variant={
-                    data.status.state === 'auth_error' || data.status.state === 'error'
-                      ? 'destructive'
-                      : 'secondary'
-                  }
-                >
-                  {t(statusLabels[data.status.state])}
-                </Badge>
+              <TableCell className="flex justify-end">
+                <ConnectionPill status={data.status} />
               </TableCell>
             </TableRow>
             {rows.map(([label, value]) => (

@@ -14,7 +14,7 @@ assert.equal(manifest.version, version.extensionVersion, '扩展数字版本必�
 assert.equal(manifest.version_name, version.version, '扩展展示版本必须保留完整版本号')
 assert.equal(manifest.manifest_version, 3)
 assert.equal(manifest.background.type, 'module')
-assert.deepEqual(manifest.permissions.sort(), ['alarms', 'cookies', 'storage'])
+assert.deepEqual(manifest.permissions.sort(), ['activeTab', 'alarms', 'cookies', 'storage'])
 assert.equal(manifest.host_permissions, undefined, '生产扩展不能固定申请网站权限')
 assert.deepEqual(
   manifest.optional_host_permissions,

@@ -175,7 +175,7 @@ async function keyMenu(page, name, action) {
 }
 async function configure(page, tokenValue, alias) {
   await navigate(page, '设置')
-  await choose(page, '连接方式', 'HTTP / 远程服务')
+  await page.getByRole('radio', { name: 'HTTP / 远程服务', exact: true }).check()
   await page.getByRole('textbox', { name: '服务端地址', exact: true }).fill(base)
   await page.getByLabel('TAP_TOKEN', { exact: true }).fill(tokenValue)
   await page.getByRole('textbox', { name: '浏览器别名', exact: true }).fill(alias)
@@ -191,7 +191,7 @@ async function createPolicy(page, name, cookieName, jsonPath) {
   await domainMode.focus()
   await domainMode.press('Space')
   await expect(page.getByRole('listbox')).toBeVisible()
-  await expect(page.getByRole('option', { name: '后缀', exact: true })).toBeFocused()
+  await expect(page.getByRole('option', { name: '网站及子域名', exact: true })).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByRole('option', { name: '正则', exact: true })).toBeFocused()
   await page.keyboard.press('ArrowUp')
@@ -199,9 +199,9 @@ async function createPolicy(page, name, cookieName, jsonPath) {
   await page.keyboard.press('Enter')
   await expect(domainMode).toContainText('精确')
   await dialog.getByRole('textbox', { name: '域名', exact: true }).fill('127.0.0.1')
-  await expect(
-    dialog.getByRole('textbox', { name: '授权网站范围', exact: true }),
-  ).toHaveValue('*://127.0.0.1/*')
+  await expect(dialog.getByRole('textbox', { name: '授权网站范围', exact: true })).toHaveValue(
+    '*://127.0.0.1/*',
+  )
   await choose(page, 'Cookie 名称匹配方式', '精确')
   await dialog.getByRole('textbox', { name: 'Cookie 名称', exact: true }).fill(cookieName)
   if (jsonPath) {
@@ -435,7 +435,16 @@ try {
   const originInput = autoDialog.getByRole('textbox', { name: '授权网站范围', exact: true })
   await domainInput.fill('example.com')
   await expect(originInput).toHaveValue('*://*.example.com/*')
-  await choose(a.page, '域名匹配方式', '精确')
+  // 策略说明默认收起，点按 ? 图标才显示。
+  const help = a.page.getByRole('tooltip').getByText('策略规定 Agent 能读取哪些 Cookie')
+  await expect(help).toHaveCount(0)
+  await autoDialog.getByRole('button', { name: '策略说明', exact: true }).click()
+  await expect(help).toHaveCount(1)
+  await a.page.screenshot({ path: join(screenshots, 'policy-help.png'), animations: 'disabled' })
+  // 提示允许鼠标移入阅读，需连续移动才会判定为离开。
+  await a.page.mouse.move(700, 800, { steps: 5 })
+  await expect(help).toHaveCount(0)
+  await choose(a.page, '域名匹配方式', '仅这个域名')
   await expect(originInput).toHaveValue('*://example.com/*')
   await originInput.fill('https://custom.example.com/*')
   await domainInput.fill('other.example.com')
@@ -460,7 +469,7 @@ try {
   await autoDialog.getByRole('tab', { name: '高级', exact: true }).click()
   await expect(autoDialog.getByRole('textbox', { name: '路径', exact: true })).toBeVisible()
   await expect(autoDialog.getByRole('textbox', { name: 'Cookie 值', exact: true })).toBeVisible()
-  await expect(autoDialog.getByRole('checkbox', { name: '区分大小写', exact: true })).toHaveCount(2)
+  await expect(autoDialog.getByRole('checkbox', { name: '区分大小写', exact: true })).toHaveCount(3)
   for (const checkbox of await autoDialog.getByRole('checkbox').all())
     await expect(checkbox).toBeChecked()
   await autoDialog.getByRole('textbox', { name: '路径', exact: true }).fill('/kept')
@@ -566,7 +575,7 @@ try {
   await a.page.getByRole('button', { name: '编辑策略：本地会话', exact: true }).click()
   await a.page.getByRole('button', { name: '测试', exact: true }).click()
   await expect(a.page.getByText('命中 1 项', { exact: true })).toBeVisible()
-  await expect(a.page.getByRole('cell', { name: 'ct-li*****ser-a', exact: true })).toBeVisible()
+  await expect(a.page.getByText('ct-li*****ser-a', { exact: true })).toBeVisible()
   expect(await a.page.getByRole('dialog').innerText()).not.toContain('ct-live-cookie-browser-a')
   const previewMessage = await a.page.evaluate(async (id) => {
     const state = (await chrome.runtime.sendMessage({ type: 'state' })).data
@@ -575,7 +584,7 @@ try {
       policy: state.policies.find((policy) => policy.id === id),
     })
   }, localPolicy.id)
-  expect(previewMessage.data[0].value).toBe('ct-li*****ser-a')
+  expect(previewMessage.data.results[0].value).toBe('ct-li*****ser-a')
   await a.page.screenshot({
     path: join(screenshots, 'policy-basic-preview.png'),
     fullPage: true,
@@ -584,6 +593,149 @@ try {
   await a.page.getByRole('textbox', { name: '策略名称', exact: true }).fill('临时预览')
   await expect(a.page.getByText('命中 1 项', { exact: true })).not.toBeVisible()
   await a.page.getByRole('button', { name: '取消', exact: true }).click()
+  // 编辑已绑定密钥的策略：提示影响范围，写入前必须限定名称。
+  await a.page.getByRole('button', { name: '编辑策略：本地会话', exact: true }).click()
+  await expect(
+    a.page.getByText('修改会影响已绑定的密钥：测试 Agent', { exact: true }),
+  ).toBeVisible()
+  await a.page.getByRole('textbox', { name: 'Cookie 名称', exact: true }).fill('')
+  await a.page.getByRole('button', { name: '保存修改', exact: true }).click()
+  await expect(a.page.getByText('允许写入时，必须限定 Cookie 名称', { exact: true })).toBeVisible()
+  await a.page.getByRole('button', { name: '取消', exact: true }).click()
+  // 弹窗入口：预填网站，从浏览器勾选多个 Cookie，再排除其中一个。
+  // 测试中弹窗以标签页打开，替换活动标签页查询来模拟用户正在浏览的网站。
+  const launcher = await a.context.newPage()
+  await launcher.addInitScript(() => {
+    chrome.tabs.query = async () => [{ url: 'http://127.0.0.1:1234/login?next=secret' }]
+  })
+  await launcher.goto(`chrome-extension://${a.id}/popup.html`)
+  const opened = a.context.waitForEvent('page')
+  await launcher.getByRole('button', { name: '为 127.0.0.1 新建策略', exact: true }).click()
+  const quick = await opened
+  quick.on('pageerror', (e) => errors.push(e.message))
+  const quickDialog = quick.getByRole('dialog', { name: '新建策略', exact: true })
+  await expect(quickDialog.getByRole('textbox', { name: '域名', exact: true })).toHaveValue(
+    '127.0.0.1',
+  )
+  expect(new URL(quick.url()).hash).toBe('')
+  await quickDialog.getByRole('button', { name: '从浏览器选择', exact: true }).click()
+  for (const cookieName of ['json_session', 'session'])
+    await quickDialog.getByRole('checkbox', { name: cookieName, exact: true }).click()
+  await expect(quickDialog.getByRole('textbox', { name: 'Cookie 名称', exact: true })).toHaveValue(
+    'json_session, session',
+  )
+  expect(await quickDialog.innerText()).not.toContain('ct-live-cookie-browser-a')
+  await quickDialog.getByRole('button', { name: '测试', exact: true }).click()
+  await expect(quickDialog.getByText('命中 2 项', { exact: true })).toBeVisible()
+  await quick.screenshot({ path: join(screenshots, 'policy-pick.png'), animations: 'disabled' })
+  // 未填策略名称也能测试；再次点击收起列表，已选名称保留。
+  const pickedItem = quickDialog.getByRole('checkbox', { name: 'json_session', exact: true })
+  await quickDialog.getByRole('button', { name: '收起列表', exact: true }).click()
+  await expect(pickedItem).toHaveCount(0)
+  await quickDialog.getByRole('button', { name: '从浏览器选择', exact: true }).click()
+  await expect(pickedItem).toBeChecked()
+  await quickDialog.getByRole('textbox', { name: '策略名称', exact: true }).fill('勾选创建')
+  await quickDialog.getByRole('tab', { name: '高级', exact: true }).click()
+  await quickDialog
+    .getByRole('textbox', { name: '排除 Cookie 名称', exact: true })
+    .fill('json_session')
+  await quickDialog.getByRole('button', { name: '测试', exact: true }).click()
+  await expect(quickDialog.getByText('命中 1 项', { exact: true })).toBeVisible()
+  await quickDialog.getByRole('button', { name: '保存并授权', exact: true }).click()
+  await expect(quickDialog).not.toBeVisible()
+  const quickPolicy = (await snapshot(quick)).policies.find((item) => item.name === '勾选创建')
+  expect(quickPolicy).toMatchObject({
+    domain: { mode: 'site', pattern: '127.0.0.1' },
+    cookieName: { mode: 'list', pattern: 'json_session, session' },
+    allowedOrigins: ['*://127.0.0.1/*'],
+  })
+  await quick.screenshot({ path: join(screenshots, 'policy-list.png'), animations: 'disabled' })
+  await quick.evaluate(
+    (id) => chrome.runtime.sendMessage({ type: 'policy.delete', id }),
+    quickPolicy.id,
+  )
+  await quick.close()
+  console.log('通过：预填网站、勾选 Cookie、排除名称、写入约束与受影响密钥提示')
+  // 策略很多时：已绑定的在最前，可搜索、批量勾选和只看已选；回车不会误提交。
+  const bulk = Array.from({ length: 30 }, (_, index) => 'bulk-' + index)
+  await a.page.evaluate(async (ids) => {
+    for (const id of ids)
+      await chrome.runtime.sendMessage({
+        type: 'policy.save',
+        policy: {
+          id,
+          name: '批量策略 ' + id,
+          enabled: true,
+          domain: { mode: 'site', pattern: id + '.example.com' },
+          allowedOrigins: ['*://*.' + id + '.example.com/*'],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      })
+  }, bulk)
+  await navigate(a.page, '密钥')
+  await a.page.getByRole('button', { name: '编辑密钥：测试 Agent', exact: true }).click()
+  const keyDialog = a.page.getByRole('dialog')
+  const bindings = keyDialog.getByRole('checkbox')
+  await expect(keyDialog.getByText('已选 1 / 31', { exact: true })).toBeVisible()
+  await expect(bindings.first()).toHaveAccessibleName('本地会话')
+  const search = keyDialog.getByRole('searchbox', { name: '搜索策略', exact: true })
+  await search.fill('bulk-7.example')
+  await expect(bindings).toHaveCount(1)
+  await search.press('Enter')
+  await bindings.first().click()
+  await search.fill('bulk-2')
+  await keyDialog.getByRole('button', { name: '全部勾选', exact: true }).click()
+  await expect(keyDialog.getByText('已选 13 / 31', { exact: true })).toBeVisible()
+  await a.page.screenshot({ path: join(screenshots, 'key-search.png'), animations: 'disabled' })
+  await search.fill('不存在')
+  await expect(keyDialog.getByText('没有找到匹配的策略', { exact: true })).toBeVisible()
+  await search.fill('')
+  await a.page.screenshot({ path: join(screenshots, 'key-dialog.png'), animations: 'disabled' })
+  await keyDialog.getByRole('switch', { name: '只看已选', exact: true }).click()
+  await expect(bindings).toHaveCount(13)
+  await a.page.setViewportSize({ width: 390, height: 850 })
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  // 窄屏下底部按钮始终可见，不随策略列表滚走。
+  await expect(keyDialog.getByRole('button', { name: '保存修改', exact: true })).toBeInViewport({
+    ratio: 1,
+  })
+  await a.page.waitForTimeout(300)
+  await a.page.screenshot({ path: join(screenshots, 'mobile-key.png'), animations: 'disabled' })
+  await a.page.setViewportSize({ width: 1440, height: 1000 })
+  // 过期时间使用中文日历组件，不使用浏览器原生控件。
+  await keyDialog.getByRole('button', { name: '过期时间', exact: true }).click()
+  const calendar = a.page.getByRole('dialog', { name: '过期时间', exact: true })
+  const nextMonth = await a.page.evaluate(() => {
+    const now = new Date()
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 15)
+    return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
+  })
+  await expect(calendar).toContainText(/\d+月/)
+  await expect(calendar.getByText('一', { exact: true })).toBeVisible()
+  await calendar.locator('[class*=nav] button, nav button').last().click()
+  await calendar.locator('td:not([data-outside]) button').getByText('15', { exact: true }).click()
+  await choose(a.page, '小时', '08')
+  await a.page.screenshot({ path: join(screenshots, 'date-picker.png'), animations: 'disabled' })
+  // 隐藏的表单控件不能撑大对话框，否则内容会被顶出可视区域。
+  expect(
+    await a.page
+      .getByRole('dialog', { name: '编辑密钥', exact: true })
+      .evaluate((node) => [node.scrollTop, node.scrollHeight - node.clientHeight]),
+  ).toEqual([0, 0])
+  await calendar.getByRole('button', { name: '完成', exact: true }).click()
+  await expect(calendar).toHaveCount(0)
+  const expiryButton = keyDialog.getByRole('button', { name: /^过期时间/ })
+  await expect(expiryButton).toHaveText(nextMonth + '-15 08:59')
+  await expiryButton.click()
+  await calendar.getByRole('button', { name: '清除', exact: true }).click()
+  await expect(expiryButton).toHaveText('永不过期')
+  expect(await a.page.locator('input[type^=date], input[type=time]').count()).toBe(0)
+  await keyDialog.getByRole('button', { name: '取消', exact: true }).click()
+  await a.page.evaluate(async (ids) => {
+    for (const id of ids) await chrome.runtime.sendMessage({ type: 'policy.delete', id })
+  }, bulk)
+  console.log('通过：大量策略下的密钥绑定搜索、批量勾选与只看已选')
   await createPolicy(a.page, 'JSON 数组', 'json_session', '$.tokens')
   const jsonKey = await createKey(a.page, 'JSON Agent', ['JSON 数组'])
   response = await pull(jsonKey.secret)
@@ -611,6 +763,10 @@ try {
   await navigate(a.page, '策略')
   await a.page.getByRole('switch', { name: '启用策略：JSON 数组', exact: true }).click()
   await expect.poll(async () => (await pull(mergedKey.secret)).body.results?.length).toBe(1)
+  expect((await pull(mergedKey.secret)).body.policies.map((item) => item.status).sort()).toEqual([
+    'disabled',
+    'ok',
+  ])
   await a.page.getByRole('switch', { name: '启用策略：JSON 数组', exact: true }).click()
   await expect.poll(async () => (await pull(mergedKey.secret)).body.results?.length).toBe(3)
   await a.page.getByRole('button', { name: '编辑策略：JSON 数组', exact: true }).click()
@@ -807,13 +963,35 @@ try {
   const denied = await pull(deniedSecret)
   expect(denied.status).toBe(200)
   expect(denied.body.results).toEqual([])
+  expect(denied.body.policies).toEqual([
+    { policyId: 'no-grant-policy', policyName: '未授权策略', status: 'not_authorized' },
+  ])
   expect(
     (await setCookie(deniedSecret, 'no-grant-policy', { ...writeInput, name: 'blocked_write' }))
       .body.error.code,
   ).toBe('HOST_PERMISSION_REQUIRED')
-  console.log('通过：生产 manifest 未授予 host 权限时静默返回空结果，不读取或弹窗')
+  console.log('通过：生产 manifest 未授予 host 权限时返回空结果和未授权原因，不读取或弹窗')
   await stop()
   await waitState(a.page, 'offline')
+  // 首次断线提示会变为“无法连接”，此后的自动重试不应再改写状态，否则页面会反复闪动。
+  await expect
+    .poll(async () => (await snapshot(a.page)).status.message, { timeout: 5000 })
+    .toContain('无法连接服务端')
+  const statusWrites = await a.page.evaluate(
+    () =>
+      new Promise((done) => {
+        let writes = 0
+        chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === 'session' && changes.status) writes++
+        })
+        setTimeout(() => done(writes), 7000)
+      }),
+  )
+  expect(statusWrites).toBe(0)
+  // 离线原因并入顶栏状态，不再占用每个页面。
+  await expect(a.page.getByRole('alert')).toHaveCount(0)
+  await a.page.locator('header').getByRole('button', { name: '已离线', exact: true }).click()
+  await expect(a.page.getByRole('tooltip')).toContainText('无法连接服务端')
   await navigate(a.page, '关于')
   await expect(a.page.getByRole('row').filter({ hasText: '访问状态' })).toContainText('不可用')
   await expect(a.page.getByRole('row').filter({ hasText: '已注册密钥' })).toContainText('—')

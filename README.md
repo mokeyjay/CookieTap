@@ -47,7 +47,7 @@ cookie-tap --version
 
 ### 3. 连接你的 Agent
 
-在密钥右侧菜单点 **复制 MCP 配置**，粘贴到 Agent（如 Cursor、Claude Code 等）的 MCP 设置里并重新加载，扩展就会自动连上。
+点密钥旁的 **复制 MCP 配置**，粘贴到 Agent（如 Cursor、Claude Code 等）的 MCP 设置里并重新加载，扩展就会自动连上。
 
 > 💡 需要通过 HTTP API 调用，或运行独立服务端 / Docker？查看 [接口文档](docs/api.md) 和 [部署指南](docs/deployment.md)。
 

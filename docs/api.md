@@ -27,7 +27,7 @@ CookieTap 提供简洁的 HTTP JSON 接口，给脚本、后端服务或 Agent �
 
 ## GET /api/v1/pull
 
-按当前密钥绑定的策略实时读取 Cookie。不传参数时会执行全部已启用的绑定策略，并合并返回结果；已禁用的策略和未授权网站会自动跳过。
+按当前密钥绑定的策略实时读取 Cookie。不传参数时会执行全部已启用的绑定策略，并合并返回结果；已禁用的策略和未授权网站会自动跳过，并在 `policies` 中说明。
 
 | Query 参数 | 类型 | 说明 |
 | --- | --- | --- |
@@ -72,6 +72,9 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
       "sameSite": "lax",
       "storeId": "0"
     }
+  ],
+  "policies": [
+    { "policyId": "policy-id", "policyName": "示例会话", "status": "ok" }
   ]
 }
 ```
@@ -89,16 +92,29 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 | `httpOnly` / `secure` | `HttpOnly` 与 `Secure` 标记 |
 | `session` / `hostOnly` | 是否为会话 Cookie、是否仅限当前主机 |
 | `sameSite` | `lax`、`strict`、`no_restriction`（即 None）或 `unspecified` |
-| `storeId` | 浏览器 Cookie 存储区标识（仅操作默认非分区存储） |
+| `storeId` | 浏览器 Cookie 存储区标识（仅操作默认存储） |
+| `partitionKey` | 仅分区（CHIPS）Cookie 返回，值为所属的顶级网站；同名时普通 Cookie 排在前面 |
 
 **返回细节：**
 
-- 没命中任何 Cookie 时返回 HTTP 200 和 `results: []`
+- 没命中任何 Cookie 时返回 HTTP 200 和 `results: []`，原因见 [策略状态](#策略状态)
 - `type=cookie` 时原值永远作为字符串返回，即使内容长得像 JSON 也不会自动解析
 - `type=json_extract` 时，如果命中的是一个数组节点（包括空数组），整组会作为一条结果的 `value` 返回，不会强行拆散
 - 提取到 `0`、`false`、`""`、`null`、`{}`、`[]` 都算有效命中
 - 同一个 Cookie 命中多条策略时各自保留，不会按名称互相覆盖
 - 完全相同的并发读取会自动合并，只向浏览器请求一次，完成后立即释放，不做缓存；每次调用仍单独记审计日志
+
+### 策略状态
+
+`policies` 说明本次执行的每条策略的结果，每项包含 `policyId`、`policyName` 和 `status`。它不会透露 Cookie 名称或值；连接旧版扩展时会省略该字段。
+
+| `status` | 含义 |
+| --- | --- |
+| `ok` | 至少返回一条结果 |
+| `no_match` | 没有符合条件的 Cookie，可能是用户尚未登录 |
+| `extract_failed` | 找到了 Cookie，但未能解码、解析 JSON 或提取到符合条件的值 |
+| `not_authorized` | 浏览器尚未完整授予该策略的网站权限，且没有读到结果 |
+| `disabled` | 策略已停用 |
 
 ### 读取错误码
 
@@ -134,10 +150,14 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/status \
     "id": "browser-id",
     "alias": "Chrome 147.0.1",
     "state": "online"
-  }
+  },
+  "policies": [
+    { "id": "policy-id", "name": "示例会话", "type": "cookie", "enabled": true, "allowWrite": false }
+  ]
 }
 ```
 
+- `policies` 列出该密钥绑定的策略，可用于选择 `policy` 参数；不包含匹配条件
 - `online` 和 `paused` 相互独立：浏览器可以处于「在线但已暂停」
 - `browser.state` 取值为 `online`、`reconnecting`、`offline` 或 `paused`（暂停时优先显示为 `paused`）
 - 已知密钥离线时仍返回 `200`；服务端刚重启、扩展尚未重新注册前会返回 `401`
@@ -225,6 +245,9 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/set \
 | `prefix`（前缀） | 以指定内容开头 |
 | `suffix`（后缀） | 以指定内容结尾 |
 | `contains`（包含） | 包含指定内容 |
+| `list`（指定名称） | 等于列表中的任意一个，用逗号或空格分隔；仅用于 Cookie 名称 |
+| `site`（网站及子域名） | 忽略前导点，匹配该域名及其所有子域名；仅用于域名 |
+| `host`（仅这个域名） | 忽略前导点，只匹配该域名；仅用于域名 |
 | `regex`（正则） | 安全线性正则查找（需要整串匹配请加 `^` / `$`，不支持回溯引用等高风险语法） |
 
 ### JSONPath 语法

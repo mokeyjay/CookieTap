@@ -4,7 +4,7 @@
   "description": "__MSG_extensionDescription__",
   "default_locale": "zh_CN",
   "minimum_chrome_version": "116",
-  "permissions": ["cookies", "storage", "alarms"],
+  "permissions": ["activeTab", "cookies", "storage", "alarms"],
   "optional_host_permissions": ["*://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {

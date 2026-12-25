@@ -1,5 +1,4 @@
-import { evaluate } from './lib/engine'
-import { cookieAttributes } from './lib/engine'
+import { cookieAttributes, evaluateWithStatus, ResultLimitError } from './lib/engine'
 import { CookieWriteError, prepareCookieWrite } from './lib/cookie-write'
 import { maskPreviewValue } from './lib/preview'
 import { APP_VERSION } from './lib/version'
@@ -10,8 +9,10 @@ import {
   connectionAddress,
   connectionMode,
   DEFAULT_RELAY_PORT,
+  KEY_MISMATCH,
   localProof,
   localRequestProof,
+  WAITING_FOR_AGENT,
 } from './lib/local-mcp'
 import {
   hashSecret,
@@ -22,7 +23,15 @@ import {
   settings,
   state,
 } from './lib/storage'
-import type { AppState, Policy, PullResult, RuntimeStatus, SetCookieInput } from './lib/types'
+import type {
+  AppState,
+  Cookie,
+  Policy,
+  PolicyStatus,
+  PullResult,
+  RuntimeStatus,
+  SetCookieInput,
+} from './lib/types'
 
 let ws: WebSocket | undefined
 let authenticatedSocket: WebSocket | undefined
@@ -39,7 +48,17 @@ let heartbeat: ReturnType<typeof setInterval> | undefined
 let currentSync = Promise.resolve()
 let authFailed = false
 let localConnectionNonce = ''
+// 最近一次写入的状态；后台重启后从会话存储恢复。
+let lastStatus: RuntimeStatus | undefined
+// 用户主动保存设置或重新连接时，才显示“连接中”。
+let announceConnecting = true
 const status = async (value: RuntimeStatus) => {
+  if (value.state === 'connecting') {
+    // 自动重试期间保留原有提示，避免页面在“离线”与“连接中”之间反复闪动。
+    if (!announceConnecting && lastStatus && ['offline', 'error'].includes(lastStatus.state)) return
+  } else announceConnecting = false
+  if (JSON.stringify(value) === JSON.stringify(lastStatus)) return
+  lastStatus = value
   await chrome.storage.session.set({ status: value })
   await chrome.action.setBadgeText({
     text: value.state === 'online' ? '' : value.state === 'auth_error' ? '!' : '·',
@@ -82,6 +101,7 @@ async function register(snapshot: AppState, socket: WebSocket) {
               name: p.name,
               isJsonExtract: !!p.jsonExtract,
               allowWrite: !!p.allowWrite,
+              disabled: !p.enabled,
               updatedAt: p.updatedAt,
             })),
         }
@@ -119,6 +139,13 @@ function reconcile() {
   })
 }
 async function sync() {
+  if (!lastStatus) {
+    const saved = (await chrome.storage.session.get('status')).status as RuntimeStatus | undefined
+    if (saved && !lastStatus) {
+      lastStatus = saved
+      announceConnecting = false
+    }
+  }
   const snapshot = await state()
   const config = snapshot.settings
   const local = connectionMode(config) === 'local'
@@ -174,7 +201,7 @@ async function sync() {
       message: reached
         ? '目标地址不是兼容的 CookieTap 服务，请检查地址、端口和版本，正在重试…'
         : local
-          ? '等待 Agent 启动 CookieTap MCP'
+          ? WAITING_FOR_AGENT
           : '无法连接服务端，请检查地址、端口和服务是否已启动，正在重试…',
     })
     scheduleRetry()
@@ -247,7 +274,7 @@ async function sync() {
         state: 'offline',
         registered: 0,
         message: localAuthError
-          ? 'MCP 密钥未匹配，请确认 Agent 配置了本浏览器中已启用的密钥'
+          ? KEY_MISMATCH
           : authTimedOut
             ? '认证超时，请检查服务端地址和版本，正在重试…'
             : authenticated
@@ -443,16 +470,36 @@ async function setCookie(
     reply({ error: { code: error instanceof CookieWriteError ? error.code : 'SET_FAILED' } })
   }
 }
-async function runPolicies(policies: Policy[]): Promise<PullResult[]> {
-  if (!policies.length) return []
+async function readCookies(): Promise<Cookie[]> {
+  let cookies: chrome.cookies.Cookie[]
+  try {
+    // 空 partitionKey 同时返回普通 Cookie 与分区（CHIPS）Cookie。
+    cookies = await chrome.cookies.getAll({ partitionKey: {} })
+  } catch {
+    // Chrome 119 之前不支持 partitionKey 参数。
+    cookies = await chrome.cookies.getAll({})
+  }
+  // 普通 Cookie 在前，只取第一条结果的调用方不受分区 Cookie 影响。
+  return cookies.sort((a, b) => Number(!!a.partitionKey) - Number(!!b.partitionKey))
+}
+async function runPolicies(
+  policies: Policy[],
+): Promise<{ results: PullResult[]; statuses: PolicyStatus[] }> {
+  if (!policies.length) return { results: [], statuses: [] }
   const permission = await chrome.permissions.getAll()
   const origins = permission.origins ?? []
-  if (!origins.length) return []
-  const cookies = await chrome.cookies.getAll({})
-  const results = evaluate(policies, cookies, origins)
+  const unauthorized = new Set<string>()
+  await Promise.all(
+    policies.map(async (policy) => {
+      if (!(await chrome.permissions.contains({ origins: policy.allowedOrigins })))
+        unauthorized.add(policy.id)
+    }),
+  )
+  const cookies = origins.length ? await readCookies() : []
+  const { results, statuses } = evaluateWithStatus(policies, cookies, origins, unauthorized)
   if (new TextEncoder().encode(JSON.stringify(results)).length > 1024 * 1024)
-    throw new Error('命中结果超过 1MB，请缩小策略范围')
-  return results
+    throw new ResultLimitError('命中结果超过 1MB，请缩小策略范围')
+  return { results, statuses }
 }
 async function pull(
   message: { reqId: string; keyId: string; policyIds?: string[] },
@@ -479,7 +526,9 @@ async function pull(
       error('INVALID_KEY')
       return
     }
-    const results = await runPolicies(snapshot.policies.filter((p) => ids.includes(p.id)))
+    const { results, statuses } = await runPolicies(
+      snapshot.policies.filter((p) => ids.includes(p.id)),
+    )
     // 读取期间密钥可能到期，交付结果前复核状态。
     if (
       started !== epoch ||
@@ -490,9 +539,9 @@ async function pull(
       error('INVALID_KEY')
       return
     }
-    send({ type: 'pull.res', reqId: message.reqId, results }, socket)
-  } catch {
-    error('READ_FAILED')
+    send({ type: 'pull.res', reqId: message.reqId, results, policies: statuses }, socket)
+  } catch (reason) {
+    error(reason instanceof ResultLimitError ? 'RESULT_LIMIT' : 'READ_FAILED')
   }
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -527,6 +576,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           throw new Error('连接配置无效')
         epoch++
         authFailed = false
+        announceConnecting = true
         fingerprint = ''
         await chrome.storage.local.set({
           settings: {
@@ -580,12 +630,27 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       case 'preview': {
         const snapshot = await state()
         if (snapshot.settings.paused) throw new Error('请先恢复当前浏览器，再测试策略')
-        const results = await runPolicies([{ ...message.policy, enabled: true }])
+        const { results, statuses } = await runPolicies([{ ...message.policy, enabled: true }])
         // 在后台完成脱敏，管理页只能收到首尾片段。
-        return results.map((item) => ({
-          ...item,
-          value: maskPreviewValue(item.value),
-        }))
+        return {
+          results: results.map((item) => ({ ...item, value: maskPreviewValue(item.value) })),
+          status: statuses[0].status,
+        }
+      }
+      case 'cookies.list': {
+        const snapshot = await state()
+        if (snapshot.settings.paused) throw new Error('请先恢复当前浏览器，再测试策略')
+        const { id, name, domain, allowedOrigins } = message.policy as Policy
+        const { results } = await runPolicies([
+          { id, name, domain, allowedOrigins, enabled: true, createdAt: 0, updatedAt: 0 },
+        ])
+        // 供界面勾选名称，不返回任何 Cookie 值。
+        const names = new Map<string, Set<string>>()
+        for (const item of results)
+          names.set(item.name, (names.get(item.name) ?? new Set()).add(item.domain))
+        return [...names]
+          .map(([name, domains]) => ({ name, domains: [...domains].sort() }))
+          .sort((a, b) => a.name.localeCompare(b.name))
       }
       case 'audit':
         return queryAuditLogs(message.params ?? {})
@@ -596,6 +661,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return true
       case 'reconnect':
         authFailed = false
+        announceConnecting = true
         fingerprint = ''
         reconcile()
         return true

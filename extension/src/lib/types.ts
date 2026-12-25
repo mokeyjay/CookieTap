@@ -1,6 +1,15 @@
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
-export type MatchMode = 'exact' | 'prefix' | 'suffix' | 'contains' | 'regex'
+export type MatchMode =
+  | 'exact'
+  | 'prefix'
+  | 'suffix'
+  | 'contains'
+  | 'regex'
+  // site / host 仅用于域名，list 仅用于 Cookie 名称；旧版扩展不认识时会报错拒绝，不会放宽范围。
+  | 'site'
+  | 'host'
+  | 'list'
 export interface MatchRule {
   mode: MatchMode
   pattern: string
@@ -15,6 +24,8 @@ export interface Policy {
   allowedOrigins: string[]
   path?: MatchRule
   cookieName?: MatchRule
+  /** 排除的 Cookie 名称，只能缩小本策略的范围。 */
+  excludeName?: MatchRule
   cookieValue?: MatchRule
   jsonExtract?: {
     decode?: 'none' | 'url' | 'base64' | 'url+base64'
@@ -43,6 +54,11 @@ export interface Settings {
   alias: string
   paused: boolean
 }
+export type PolicyOutcome = 'ok' | 'no_match' | 'extract_failed' | 'not_authorized' | 'disabled'
+export interface PolicyStatus {
+  policyId: string
+  status: PolicyOutcome
+}
 export interface PullResult {
   policyId: string
   policyName: string
@@ -59,6 +75,7 @@ export interface PullResult {
   hostOnly: boolean
   sameSite: string
   storeId?: string
+  partitionKey?: string
 }
 export type AuditSource = 'local' | 'server'
 export interface AuditLog {
@@ -96,6 +113,7 @@ export interface Cookie {
   path: string
   secure?: boolean
   storeId?: string
+  partitionKey?: { topLevelSite?: string }
   expirationDate?: number
   httpOnly?: boolean
   session?: boolean

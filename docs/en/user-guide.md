@@ -22,7 +22,7 @@ After installing `cookie-tap` (`npm install -g cookie-tap`) and the [Chrome Web 
 
 1. Create a policy under **Policies** and grant access to the target site
 2. Create an access key under **Keys** and bind your policy
-3. Click **Copy MCP configuration** from the key's action menu, paste it into your Agent's MCP settings, and reload
+3. Click **Copy MCP configuration** next to the key, paste it into your Agent's MCP settings, and reload
 
 See the [Local MCP guide](mcp.md) for full details and tools.
 
@@ -50,24 +50,32 @@ TAP_TOKEN='REPLACE_WITH_GENERATED_TOKEN' ./cookietap
 
 ## Configuring Policies
 
-Under **Policies**, click **New policy** and fill in your conditions. Switching between the **Basic** and **Advanced** tabs preserves everything you've typed.
+A policy decides which Cookies your Agent can read. Under **Policies**, click **New policy** and fill in your conditions; the side panel shows what your Agent will be able to access once you save. Switching between the **Basic** and **Advanced** tabs preserves everything you've typed.
 
 | Tab | Fields |
 | --- | --- |
 | **Basic** | Domain, Cookie name, Allowed origins |
-| **Advanced** | Path, Cookie value, JSONPath extraction, Decoding, Extracted value filter, Allow Cookie writes |
+| **Advanced** | Excluded Cookie names, Path, Cookie value, JSONPath extraction, Decoding, Extracted value filter, Allow Cookie writes |
 
 ### Matching Tips
 
-- **Five match modes**: Domain, path, Cookie name, raw value, and extracted value all support **Contains**, **Starts with**, **Ends with**, **Exact**, and **Regex**
+- **Domain**: Defaults to **Site and subdomains** — `example.com` covers itself and every subdomain. Choose **This domain only** to leave subdomains out. You can paste a full URL; the domain is extracted for you
+- **Cookie name**: Defaults to **Any of**, which accepts several comma-separated names. Leave it blank to return **every** Cookie within the site scope
+- **Exclude Cookie names**: Found under **Advanced**; it only narrows the current policy. If the key is bound to another policy matching that Cookie, it is still returned
+- **Other modes**: Domain, path, Cookie name, raw value, and extracted value also support **Contains**, **Starts with**, **Ends with**, **Exact**, and **Regex**
 - **Combined rules**: All filled fields must match (`AND`); leave optional fields blank to match anything
 - **Case sensitivity**: Domain matching always ignores case; other fields are case sensitive by default and can be toggled off
 
-> [!WARNING]
-> **Watch out for leading dots in Cookie domains!**
-> Rules match the raw `domain` stored on the Cookie itself, which may start with a dot (`.example.com`) or not (`example.com`).
-> - **Ends with** `.example.com` will **not** match a Cookie whose literal domain is `example.com`.
-> - To match both, use **Contains** `example.com` and restrict **Allowed origins** to `*://*.example.com/*` so unrelated hosts are excluded.
+### Picking Cookies from the Browser
+
+No need to look up Cookie names in DevTools:
+
+1. Open the target site, click the extension icon, then **New policy for …** — the domain is filled in for you
+2. Login Cookies often live on the parent domain; click **Widen to parent domain** if you need them
+3. Click **Pick from browser**, grant access, and tick the Cookies you want; click the button again to hide the list. The list shows names and domains only, never values
+
+> [!NOTE]
+> For domains, **Contains**, **Starts with**, **Ends with**, **Exact**, and **Regex** match the literal Cookie domain, including any leading dot: **Ends with** `.example.com` does not match a Cookie whose domain is `example.com`. Existing policies keep these modes and behave as before; prefer **Site and subdomains** for new ones.
 
 ### Site Permissions
 
@@ -96,9 +104,10 @@ By default, CookieTap runs **URL decoding** before parsing JSON; you can also ch
 
 ### Testing Before You Save
 
-Click **Test** to run your current form rules against this browser's existing Cookies (no extra site permissions are requested):
+No policy name is needed yet: click **Test** to run your current form rules against this browser's existing Cookies (the browser asks for site access first if it has not been granted):
 
 - Previews mask values in the background: only the **first and last 5 characters** are shown with `*****` in between (values of 10 characters or fewer are fully masked)
+- With no results, it tells you whether no Cookie was found or a field could not be extracted
 - Editing any rule clears stale preview results; real API / MCP calls always return the full unmasked value
 
 ---
@@ -107,14 +116,15 @@ Click **Test** to run your current form rules against this browser's existing Co
 
 Under **Keys**, click **New key**, give it a descriptive name, bind one or more policies, and optionally set an expiry date.
 
+- With many policies, search by name, domain, or Cookie, or turn on **Selected only** to review. Policies already bound are listed first
 - Each key works only for this browser profile and stays hidden by default; you can reveal, copy, disable, regenerate, or delete it anytime
 - Disabling, deleting, or regenerating a key invalidates the previous key **immediately**
 - Deleting a policy unbinds it from all keys and disables any key bound only to it; past logs are preserved
 
 ### Try a Request
 
-- **Local MCP**: Open the key menu, click **Copy MCP configuration**, and paste it into your Agent — see the [Local MCP guide](mcp.md)
-- **HTTP / scripts**: Open the key menu and click **Copy curl**, then run it in your terminal (this also works against the active Local MCP relay port)
+- **Local MCP**: Click **Copy MCP configuration** next to the key and paste it into your Agent — see the [Local MCP guide](mcp.md)
+- **HTTP / scripts**: Click **Copy curl** next to the key, then run it in your terminal (with Local MCP it is in the key's action menu and targets the active relay port)
 
 Manual `curl` example (set `COOKIETAP_KEY` to your full generated key):
 
@@ -129,7 +139,7 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
   --data-urlencode 'policy=REPLACE_WITH_POLICY_ID'
 ```
 
-`results` holds all matched entries; when nothing matches, the API returns HTTP 200 with `results: []`. If the same Cookie matches multiple policies, each match is returned separately rather than overwriting by name.
+`results` holds all matched entries; when nothing matches, the API returns HTTP 200 with `results: []` and the reason in `policies` ([Policy Status](api.md#policy-status)). If the same Cookie matches multiple policies, each match is returned separately rather than overwriting by name.
 
 ---
 
@@ -137,8 +147,10 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 
 Policies are **read-only by default**. When an Agent or script really needs to set a Cookie:
 
-1. Edit the policy, open the **Advanced** tab, and turn on **Allow Cookie writes**
+1. Edit the policy, set a **Cookie name**, then open the **Advanced** tab and turn on **Allow Cookie writes**
 2. Call `POST /api/v1/set` or the MCP `set_cookie` tool
+
+Write access belongs to the policy, so **every key bound to it gains write access**; the editor lists those keys before you save.
 
 A few things to keep in mind:
 

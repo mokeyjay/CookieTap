@@ -4,7 +4,10 @@ import {
   cookieAttributes,
   coversCookie,
   evaluate,
+  evaluateWithStatus,
   inferOrigins,
+  normalizeHost,
+  parentSite,
   validatePolicy,
 } from './engine'
 import { compileJSONPath } from './jsonpath'
@@ -77,9 +80,9 @@ describe('匹配与域名授权', () => {
     },
   )
   it('域名忽略大小写，路径和 Cookie 名称默认区分大小写', () => {
-    expect(compileMatch({ mode: 'exact', pattern: 'OA.EXAMPLE.COM' }, true)(cookie.domain)).toBe(
-      true,
-    )
+    expect(
+      compileMatch({ mode: 'exact', pattern: 'OA.EXAMPLE.COM' }, 'domain')(cookie.domain),
+    ).toBe(true)
     expect(compileMatch({ mode: 'exact', pattern: 'SESSION' })(cookie.name)).toBe(false)
     expect(compileMatch({ mode: 'exact', pattern: '/APP' })(cookie.path)).toBe(false)
     expect(
@@ -263,5 +266,104 @@ describe('凭证与地址', () => {
       'wss://example.com?token=secret',
     ])
       expect(() => serverAddress(input)).toThrow()
+  })
+})
+
+describe('网站与名称条件', () => {
+  const at = (domain: string, name = 'session') => ({ ...cookie, domain, name })
+  const forRule = (domain: Policy['domain'], extra: Partial<Policy> = {}): Policy => ({
+    ...policy,
+    domain,
+    allowedOrigins: inferOrigins(domain),
+    ...extra,
+  })
+  it('网站模式忽略前导点并覆盖子域名，不误中相似域名', () => {
+    const domains = ['example.com', '.example.com', 'a.example.com', '.b.a.example.com']
+    const others = ['evilexample.com', 'example.com.evil.test', 'com']
+    for (const pattern of ['example.com', '.example.com', 'https://Example.com/login?a=1']) {
+      const p = forRule({ mode: 'site', pattern })
+      expect(p.allowedOrigins).toEqual(['*://*.example.com/*'])
+      const hits = evaluate(
+        [p],
+        [...domains, ...others].map((d) => at(d)),
+        ['<all_urls>'],
+      )
+      expect(hits.map((item) => item.domain)).toEqual(domains)
+    }
+  })
+  it('“仅这个域名”只匹配该域名，本机地址不生成通配范围', () => {
+    const p = forRule({ mode: 'host', pattern: 'example.com' })
+    expect(p.allowedOrigins).toEqual(['*://example.com/*'])
+    const hits = evaluate(
+      [p],
+      ['example.com', '.example.com', 'a.example.com'].map((d) => at(d)),
+      ['<all_urls>'],
+    )
+    expect(hits.map((item) => item.domain)).toEqual(['example.com', '.example.com'])
+    for (const pattern of ['127.0.0.1', 'localhost'])
+      expect(inferOrigins({ mode: 'site', pattern })).toEqual([`*://${pattern}/*`])
+  })
+  it('拒绝无效域名、整个顶级域，以及用错字段的模式', () => {
+    for (const pattern of ['com', '.com', 'exa mple.com', 'a_b.com', '*', 'http://'])
+      expect(() => compileMatch({ mode: 'site', pattern }, 'domain'), pattern).toThrow()
+    expect(() => compileMatch({ mode: 'site', pattern: 'example.com' }, 'name')).toThrow()
+    expect(() => compileMatch({ mode: 'list', pattern: 'a' }, 'domain')).toThrow()
+    expect(() => compileMatch({ mode: 'list', pattern: 'a' })).toThrow()
+    expect(() => compileMatch({ mode: 'list', pattern: ' , ' }, 'name')).toThrow()
+  })
+  it('规范化输入并给出上级域名建议', () => {
+    expect(normalizeHost(' https://App.Example.com:8443/x ')).toBe('app.example.com')
+    expect(normalizeHost('*.example.com')).toBe('example.com')
+    expect(parentSite('www.example.com')).toBe('example.com')
+    for (const host of ['example.com', 'example.co.uk', '127.0.0.1', 'localhost'])
+      expect(parentSite(host)).toBe('')
+  })
+  it('名称列表命中任意一个，排除条件只缩小范围', () => {
+    const cookies = ['session', 'token', 'Token', '_ga', '_gid'].map((n) => at('example.com', n))
+    const names = (extra: Partial<Policy>) =>
+      evaluate([forRule({ mode: 'site', pattern: 'example.com' }, extra)], cookies, [
+        '<all_urls>',
+      ]).map((item) => item.name)
+    expect(names({ cookieName: { mode: 'list', pattern: 'session, token\nmissing' } })).toEqual([
+      'session',
+      'token',
+    ])
+    expect(names({ cookieName: { mode: 'list', pattern: 'TOKEN', caseSensitive: false } })).toEqual(
+      ['token', 'Token'],
+    )
+    expect(names({ excludeName: { mode: 'prefix', pattern: '_g' } })).toEqual([
+      'session',
+      'token',
+      'Token',
+    ])
+    expect(
+      names({
+        cookieName: { mode: 'list', pattern: 'session token' },
+        excludeName: { mode: 'list', pattern: 'token' },
+      }),
+    ).toEqual(['session'])
+  })
+  it('说明每条策略为何没有结果', () => {
+    const p = forRule({ mode: 'site', pattern: 'example.com' })
+    const statuses = (change: Partial<Policy>, unauthorized: string[] = []) =>
+      evaluateWithStatus(
+        [{ ...p, ...change }],
+        [at('example.com')],
+        ['<all_urls>'],
+        new Set(unauthorized),
+      ).statuses[0].status
+    const missing = { cookieName: { mode: 'exact' as const, pattern: 'none' } }
+    expect(statuses({})).toBe('ok')
+    expect(statuses({}, ['p1'])).toBe('ok')
+    expect(statuses(missing)).toBe('no_match')
+    expect(statuses(missing, ['p1'])).toBe('not_authorized')
+    expect(statuses({ enabled: false })).toBe('disabled')
+    expect(statuses({ jsonExtract: { jsonPath: '$.a' } })).toBe('extract_failed')
+  })
+  it('分区 Cookie 带有所属顶级网站，普通 Cookie 不带', () => {
+    const partitioned = { ...cookie, partitionKey: { topLevelSite: 'https://host.test' } }
+    const results = evaluate([policy], [cookie, partitioned], policy.allowedOrigins)
+    expect(results[0]).not.toHaveProperty('partitionKey')
+    expect(results[1].partitionKey).toBe('https://host.test')
   })
 })

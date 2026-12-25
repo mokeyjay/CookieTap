@@ -26,7 +26,7 @@ cookie-tap --version
 
 1. Open the extension and make sure **Settings → Connection mode** is set to **Local MCP** (default for fresh installs; switch manually if you previously used an HTTP server)
 2. Create a policy with site access under **Policies**, then create an access key bound to it under **Keys**
-3. Open the key's action menu, click **Copy MCP configuration**, paste it into your Agent's MCP settings, and reload
+3. Click **Copy MCP configuration** next to the key, paste it into your Agent's MCP settings, and reload
 
 For manual configuration, use this format:
 
@@ -62,8 +62,8 @@ Each MCP instance is locked to the single key in its config — tool calls canno
 
 | Tool | Parameters & behavior |
 | --- | --- |
-| `get_status` | No arguments. Returns online and paused status for the key's browser |
-| `pull_cookies` | Optional `policy` (bound policy ID or name). Omit to run all enabled bound policies |
+| `get_status` | No arguments. Returns online and paused status for the key's browser, plus the available policies |
+| `pull_cookies` | Optional `policy` (bound policy ID or name). Omit to run all enabled bound policies; `policies` in the response explains each outcome ([Policy Status](api.md#policy-status)) |
 | `set_cookie` | Either `policyId` or `policy`, plus a `cookie` object. Requires write permission on that policy |
 
 **Read example:**

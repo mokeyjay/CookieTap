@@ -55,3 +55,13 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 - **Logs follow the browser**: Neither the local relay nor the remote server stores logs anymore. After each call, the record is pushed to the matching browser extension and stored in its local IndexedDB, so Local MCP and remote calls share one history that survives mode switches, idle relay shutdowns, and server restarts
 - **Adjustable limit**: Settings adds "Maximum log entries" (1000 by default); the oldest entries are deleted first once the limit is reached
 - **Lighter server**: Removed the SQLite dependency and `TAP_AUDIT_DB` / `--audit-db` (still accepted but ignored); the server only prints value-free call summaries to its standard log
+
+### 2026-12-25 · Easier Policies, Explainable Results
+- **Site matching**: Added **Site and subdomains** (the default) and **This domain only**, both ignoring leading dots. The literal match modes remain, so existing policies behave as before
+- **Multiple and excluded names**: A policy can list several Cookie names (any one matches) and exclude names. Arbitrary nested AND/OR/NOT is intentionally left out: a policy is an authorization boundary and must be readable at a glance
+- **Reasons for empty results**: Reads include a status for each policy, and `get_status` lists the available policies, so Agents no longer have to guess
+- **Visible write impact**: The UI requires a Cookie name on writable policies and lists the keys that will gain write access before saving
+- **Create from the browser**: Added the `activeTab` permission, used only to get the current site's domain when the popup is opened. The picker shows Cookie names and domains only
+- **Partitioned Cookies**: Reads include CHIPS Cookies, marked by `partitionKey`; writes still target ordinary Cookies only
+- **Redesigned interface**: The neutral theme now uses the logo’s blue as its accent (still light only). Policies and keys are now lists instead of tables, with a one-line description of the site scope and Cookies
+- **Self-explanatory form**: A ? icon next to the title explains what a policy does, each match mode describes itself as you type, and a side panel sums up what the Agent will be able to access. A warning appears when no name is set and all Cookies would be returned

@@ -17,6 +17,24 @@ type Policy struct {
 	Name          string `json:"name"`
 	IsJSONExtract bool   `json:"isJsonExtract"`
 	AllowWrite    bool   `json:"allowWrite"`
+	// 用反向字段：旧版扩展不上报时默认视为启用。
+	Disabled bool `json:"disabled,omitempty"`
+}
+
+// PolicyInfo 是状态接口公开的策略摘要，不含匹配条件。
+type PolicyInfo struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Enabled    bool   `json:"enabled"`
+	AllowWrite bool   `json:"allowWrite"`
+}
+
+// PolicyStatus 说明单条策略的读取结果，用于区分“没有 Cookie”与“配置有问题”。
+type PolicyStatus struct {
+	PolicyID   string `json:"policyId"`
+	PolicyName string `json:"policyName"`
+	Status     string `json:"status"`
 }
 
 type Key struct {
@@ -49,29 +67,33 @@ type CookieAttributes struct {
 	HostOnly       bool     `json:"hostOnly"`
 	SameSite       string   `json:"sameSite"`
 	StoreID        string   `json:"storeId,omitempty"`
+	PartitionKey   string   `json:"partitionKey,omitempty"`
 }
 
 type PullResponse struct {
 	Browser Browser  `json:"browser"`
 	Results []Result `json:"results"`
+	// 旧版扩展不返回策略状态，此时省略。
+	Policies []PolicyStatus `json:"policies,omitempty"`
 }
 
 type Message struct {
-	LocalNonce   string        `json:"-"`
-	Type         string        `json:"type"`
-	ReqID        string        `json:"reqId,omitempty"`
-	Token        string        `json:"token,omitempty"`
-	BrowserID    string        `json:"browserId,omitempty"`
-	BrowserAlias string        `json:"browserAlias,omitempty"`
-	Paused       bool          `json:"paused"`
-	Keys         []Key         `json:"keys,omitempty"`
-	KeyID        string        `json:"keyId,omitempty"`
-	PolicyIDs    []string      `json:"policyIds,omitempty"`
-	Results      []Result      `json:"results"`
-	Input        *CookieInput  `json:"input,omitempty"`
-	Cookie       *CookieRecord `json:"cookie,omitempty"`
-	Error        *APIError     `json:"error,omitempty"`
-	KeyHashes    []string      `json:"keyHashes,omitempty"`
+	LocalNonce   string         `json:"-"`
+	Type         string         `json:"type"`
+	ReqID        string         `json:"reqId,omitempty"`
+	Token        string         `json:"token,omitempty"`
+	BrowserID    string         `json:"browserId,omitempty"`
+	BrowserAlias string         `json:"browserAlias,omitempty"`
+	Paused       bool           `json:"paused"`
+	Keys         []Key          `json:"keys,omitempty"`
+	KeyID        string         `json:"keyId,omitempty"`
+	PolicyIDs    []string       `json:"policyIds,omitempty"`
+	Results      []Result       `json:"results"`
+	Policies     []PolicyStatus `json:"policies,omitempty"`
+	Input        *CookieInput   `json:"input,omitempty"`
+	Cookie       *CookieRecord  `json:"cookie,omitempty"`
+	Error        *APIError      `json:"error,omitempty"`
+	KeyHashes    []string       `json:"keyHashes,omitempty"`
 }
 
 type APIError struct {

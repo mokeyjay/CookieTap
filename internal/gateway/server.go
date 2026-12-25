@@ -457,7 +457,15 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if b.Paused {
 		state = "paused"
 	}
-	response := map[string]any{"online": online, "paused": b.Paused, "browser": map[string]string{"id": b.ID, "alias": b.Alias, "state": state}}
+	policies := make([]PolicyInfo, 0, len(entry.Key.Policies))
+	for _, p := range entry.Key.Policies {
+		kind := "cookie"
+		if p.IsJSONExtract {
+			kind = "json_extract"
+		}
+		policies = append(policies, PolicyInfo{ID: p.ID, Name: p.Name, Type: kind, Enabled: !p.Disabled, AllowWrite: p.AllowWrite})
+	}
+	response := map[string]any{"online": online, "paused": b.Paused, "browser": map[string]string{"id": b.ID, "alias": b.Alias, "state": state}, "policies": policies}
 	s.mu.RUnlock()
 	writeJSON(w, 200, response)
 }
@@ -647,6 +655,9 @@ func (s *Server) currentLocked(hash string, entry *route, c *client, epoch uint6
 	}
 	return nil
 }
+
+var policyOutcomes = map[string]bool{"ok": true, "no_match": true, "extract_failed": true, "not_authorized": true, "disabled": true}
+
 func (s *Server) exchange(hash string, entry *route, c *client, info Browser, policies []string, epoch uint64) (any, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.PullTimeout)
 	defer cancel()
@@ -685,6 +696,8 @@ func (s *Server) exchange(hash string, entry *route, c *client, info Browser, po
 					return nil, problem(401, "INVALID_KEY", "扩展已撤销该密钥")
 				case "BROWSER_PAUSED":
 					return nil, problem(503, "BROWSER_PAUSED", "浏览器已暂停")
+				case "RESULT_LIMIT":
+					return nil, problem(502, "RESULT_LIMIT", "结果超过 1000 条或 1 MB 上限，请用 policy 参数只读取一条策略，或缩小策略范围")
 				default:
 					return nil, problem(502, "EXTENSION_ERROR", "扩展读取失败")
 				}
@@ -721,7 +734,16 @@ func (s *Server) exchange(hash string, entry *route, c *client, info Browser, po
 			if m.Results == nil {
 				m.Results = []Result{}
 			}
-			return PullResponse{Browser: info, Results: m.Results}, nil
+			statuses := make([]PolicyStatus, 0, len(m.Policies))
+			for _, item := range m.Policies {
+				p, ok := allowed[item.PolicyID]
+				if !ok || !policyOutcomes[item.Status] {
+					return nil, problem(502, "INVALID_RESPONSE", "扩展响应格式不符合契约")
+				}
+				delete(allowed, item.PolicyID)
+				statuses = append(statuses, PolicyStatus{PolicyID: p.ID, PolicyName: p.Name, Status: item.Status})
+			}
+			return PullResponse{Browser: info, Results: m.Results, Policies: statuses}, nil
 		}
 	}
 }

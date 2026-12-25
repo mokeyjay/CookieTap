@@ -18,7 +18,7 @@ CookieTap is an open-source developer tool that **runs entirely on your machine 
 
 ## When Cookies Are Accessed
 
-- **Reads** happen only when you explicitly click **Test** in a policy, or when an Agent / script makes an authorized call with a valid key. Matching runs locally inside the extension; unauthorized sites are skipped, and pausing blocks new reads and discards undelivered results.
+- **Reads** happen only when you explicitly click **Test** or **Pick from browser** in a policy (the latter shows only names and domains), or when an Agent / script makes an authorized call with a valid key. Matching runs locally inside the extension; unauthorized sites are skipped, and pausing blocks new reads and discards undelivered results.
 - **Masked previews**: **Test** masks values in the background before sending them to the UI (first and last 5 characters with `*****` in between; fully masked at 10 characters or fewer).
 - **Writes**: Policies are read-only by default. A Cookie is written only when you explicitly enable **Allow Cookie writes** on a policy and every rule and site permission passes, targeting only the normal profile's default Cookie store.
 - **Transport security**: Remote connections require `WSS`; plain `WS` is allowed only on local loopback (`127.0.0.1` / `localhost`).
@@ -33,6 +33,7 @@ CookieTap is an open-source developer tool that **runs entirely on your machine 
 
 CookieTap follows least privilege. It **never injects page scripts, never reads LocalStorage / SessionStorage, and never makes requests to third-party sites**:
 
+- **Active tab**: Gets the current site's domain only when you open the extension popup, to prefill a new policy; page content is never read
 - **Cookies**: Read authorized sites' Cookies, and write only when a policy explicitly allows it
 - **Storage**: Keep your local policies, keys, and settings
 - **Alarms**: Periodically check and recover background connections

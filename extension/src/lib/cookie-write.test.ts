@@ -53,6 +53,19 @@ describe('按策略写入 Cookie', () => {
       ).toThrow('POLICY_DENIED')
     },
   )
+  it('写入同样遵守名称列表与排除条件', () => {
+    const listed: Policy = {
+      ...policy,
+      domain: { mode: 'site', pattern: 'example.com' },
+      cookieName: { mode: 'list', pattern: 'session, token' },
+      excludeName: { mode: 'exact', pattern: 'token' },
+    }
+    expect(prepareCookieWrite(listed, input, policy.allowedOrigins).details.name).toBe('session')
+    for (const name of ['token', 'other'])
+      expect(() => prepareCookieWrite(listed, { ...input, name }, policy.allowedOrigins)).toThrow(
+        'POLICY_DENIED',
+      )
+  })
   it('没有已授予网站权限时明确拒绝', () => {
     expect(() => prepareCookieWrite(policy, input, [])).toThrow('HOST_PERMISSION_REQUIRED')
   })

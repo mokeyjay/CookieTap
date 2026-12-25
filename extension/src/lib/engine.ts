@@ -1,7 +1,7 @@
 import { RE2JS } from 're2js'
 import { compileJSONPath } from './jsonpath'
 import { parseHostPermission } from './host-permissions'
-import type { Cookie, JsonValue, MatchRule, Policy, PullResult } from './types'
+import type { Cookie, JsonValue, MatchRule, Policy, PolicyStatus, PullResult } from './types'
 
 export const modes = {
   contains: '包含',
@@ -10,6 +10,47 @@ export const modes = {
   exact: '精确',
   regex: '正则',
 } as const
+export const domainModes = {
+  site: '网站及子域名',
+  host: '仅这个域名',
+  ...modes,
+} as const
+export const nameModes = { list: '指定名称', ...modes } as const
+
+/** 把用户输入（可含协议、路径、前导点）规范为主机名；无效时返回空字符串。 */
+export function normalizeHost(input: string): string {
+  const text = input.trim().replace(/^\*?\.+/, '')
+  if (!text) return ''
+  try {
+    const url = new URL(text.includes('://') ? text : 'http://' + text)
+    const host = url.hostname.replace(/^\*?\.+/, '')
+    return /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[::1\])$/.test(host) ? host : ''
+  } catch {
+    return ''
+  }
+}
+const isLocalHost = (host: string) =>
+  host === 'localhost' || host === '[::1]' || /^\d+(?:\.\d+){3}$/.test(host)
+/** 单段名称（如 com）作为“网站及子域名”会覆盖整个顶级域，只允许用于“仅这个域名”。 */
+function ruleHost(rule: MatchRule): string {
+  const host = normalizeHost(rule.pattern)
+  return rule.mode === 'site' && !host.includes('.') && !isLocalHost(host) ? '' : host
+}
+export const listNames = (pattern: string) => pattern.split(/[\s,]+/).filter(Boolean)
+/** 去掉最左一段得到上级域名，仅用于界面建议；看起来像公共后缀时不建议。 */
+export function parentSite(input: string): string {
+  const host = normalizeHost(input)
+  const parts = host.split('.')
+  if (isLocalHost(host) || parts.length < 3) return ''
+  const parent = parts.slice(1)
+  if (
+    parent.length === 2 &&
+    parent[1].length === 2 &&
+    /^(?:com|net|org|gov|edu|co|ac|or|ne|go)$/.test(parent[0])
+  )
+    return ''
+  return parent.join('.')
+}
 
 export function cookieAttributes(cookie: Cookie) {
   return {
@@ -21,15 +62,41 @@ export function cookieAttributes(cookie: Cookie) {
     hostOnly: cookie.hostOnly ?? !cookie.domain.startsWith('.'),
     sameSite: cookie.sameSite ?? 'unspecified',
     storeId: cookie.storeId,
+    ...(cookie.partitionKey?.topLevelSite
+      ? { partitionKey: cookie.partitionKey.topLevelSite }
+      : {}),
   }
 }
-export function compileMatch(rule: MatchRule, domain = false): (value: string) => boolean {
-  if (!Object.hasOwn(modes, rule.mode) || !rule.pattern || rule.pattern.length > 1024)
+export function compileMatch(
+  rule: MatchRule,
+  field: 'domain' | 'name' | 'text' = 'text',
+): (value: string) => boolean {
+  const domain = field === 'domain'
+  const allowed = domain ? domainModes : field === 'name' ? nameModes : modes
+  if (!Object.hasOwn(allowed, rule.mode) || !rule.pattern || rule.pattern.length > 1024)
     throw new Error('匹配内容不能为空，且不超过 1024 个字符')
   const sensitive = !domain && rule.caseSensitive !== false
   if (rule.mode === 'regex') {
     const re = RE2JS.compile(rule.pattern, sensitive ? 0 : RE2JS.CASE_INSENSITIVE)
     return (value) => re.test(value)
+  }
+  if (rule.mode === 'site' || rule.mode === 'host') {
+    const host = ruleHost(rule)
+    if (!host) throw new Error('请填写完整域名，例如 example.com')
+    // Cookie 域名的前导点只表示是否对子域生效，不属于网站名称。
+    return (input) => {
+      const value = input.replace(/^\./, '').toLowerCase()
+      return (
+        value === host || (rule.mode === 'site' && !isLocalHost(host) && value.endsWith('.' + host))
+      )
+    }
+  }
+  if (rule.mode === 'list') {
+    const names = new Set(
+      listNames(rule.pattern).map((name) => (sensitive ? name : name.toLowerCase())),
+    )
+    if (!names.size) throw new Error('匹配内容不能为空，且不超过 1024 个字符')
+    return (value) => names.has(sensitive ? value : value.toLowerCase())
   }
   const pattern = sensitive ? rule.pattern : rule.pattern.toLowerCase()
   return (input) => {
@@ -53,11 +120,16 @@ export function validateOrigin(pattern: string): boolean {
   return !!permission && permission.host !== '*'
 }
 export function inferOrigins(rule: MatchRule): string[] {
+  if (rule.mode === 'site' || rule.mode === 'host') {
+    const host = ruleHost(rule)
+    if (!host) return []
+    return [`*://${rule.mode === 'site' && !isLocalHost(host) ? '*.' : ''}${host}/*`]
+  }
   const host = rule.pattern.replace(/^\./, '').toLowerCase()
   if (!/^(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+|\[::1\])$/.test(host)) return []
   if (rule.mode === 'exact') return [`*://${host}/*`]
-  const local = host === 'localhost' || host === '[::1]' || /^\d+(?:\.\d+){3}$/.test(host)
-  if (['suffix', 'contains'].includes(rule.mode)) return [`*://${local ? '' : '*.'}${host}/*`]
+  if (['suffix', 'contains'].includes(rule.mode))
+    return [`*://${isLocalHost(host) ? '' : '*.'}${host}/*`]
   if (rule.mode === 'prefix') return [`*://${host}/*`]
   return []
 }
@@ -74,13 +146,9 @@ export function coversCookie(origin: string, cookie: Cookie): boolean {
 export function validatePolicy(policy: Policy): void {
   if (!policy.id || !policy.name.trim() || policy.name.length > 128)
     throw new Error('策略名称须为 1–128 个字符')
-  compileMatch(policy.domain, true)
-  for (const rule of [
-    policy.path,
-    policy.cookieName,
-    policy.cookieValue,
-    policy.jsonExtract?.valueMatch,
-  ])
+  compileMatch(policy.domain, 'domain')
+  for (const rule of [policy.cookieName, policy.excludeName]) if (rule) compileMatch(rule, 'name')
+  for (const rule of [policy.path, policy.cookieValue, policy.jsonExtract?.valueMatch])
     if (rule) compileMatch(rule)
   if (
     !policy.allowedOrigins.length ||
@@ -105,12 +173,33 @@ export function evaluate(
   cookies: Cookie[],
   grantedOrigins: string[],
 ): PullResult[] {
+  return evaluateWithStatus(policies, cookies, grantedOrigins).results
+}
+export class ResultLimitError extends Error {}
+/**
+ * 执行策略并说明每条策略的结果，便于区分“没有 Cookie”与“配置有问题”。
+ * unauthorized 为浏览器尚未完整授权的策略 ID：此时读不到 Cookie，不能断言未命中。
+ */
+export function evaluateWithStatus(
+  policies: Policy[],
+  cookies: Cookie[],
+  grantedOrigins: string[],
+  unauthorized: ReadonlySet<string> = new Set(),
+): { results: PullResult[]; statuses: PolicyStatus[] } {
   const results: PullResult[] = []
-  for (const policy of policies.filter((p) => p.enabled)) {
+  const statuses: PolicyStatus[] = []
+  for (const policy of policies) {
+    if (!policy.enabled) {
+      statuses.push({ policyId: policy.id, status: 'disabled' })
+      continue
+    }
+    const before = results.length
+    let candidates = 0
     validatePolicy(policy)
-    const domain = compileMatch(policy.domain, true)
+    const domain = compileMatch(policy.domain, 'domain')
     const path = policy.path && compileMatch(policy.path)
-    const name = policy.cookieName && compileMatch(policy.cookieName)
+    const name = policy.cookieName && compileMatch(policy.cookieName, 'name')
+    const excluded = policy.excludeName && compileMatch(policy.excludeName, 'name')
     const valueMatch = policy.cookieValue && compileMatch(policy.cookieValue)
     const query = policy.jsonExtract && compileJSONPath(policy.jsonExtract.jsonPath)
     const extractedMatch =
@@ -122,9 +211,11 @@ export function evaluate(
         !domain(cookie.domain) ||
         (path && !path(cookie.path)) ||
         (name && !name(cookie.name)) ||
+        excluded?.(cookie.name) ||
         (valueMatch && !valueMatch(cookie.value))
       )
         continue
+      candidates++
       let values: JsonValue[] = [cookie.value]
       if (query && policy.jsonExtract) {
         let document: JsonValue
@@ -151,9 +242,21 @@ export function evaluate(
           value,
           ...cookieAttributes(cookie),
         })
-        if (results.length > 1000) throw new Error('命中结果超过 1000 条，请缩小策略范围')
+        if (results.length > 1000)
+          throw new ResultLimitError('命中结果超过 1000 条，请缩小策略范围')
       }
     }
+    statuses.push({
+      policyId: policy.id,
+      status:
+        results.length > before
+          ? 'ok'
+          : candidates
+            ? 'extract_failed'
+            : unauthorized.has(policy.id)
+              ? 'not_authorized'
+              : 'no_match',
+    })
   }
-  return results
+  return { results, statuses }
 }

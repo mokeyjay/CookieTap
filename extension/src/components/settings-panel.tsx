@@ -1,16 +1,10 @@
 import { t, saveLanguage, useLanguage, type Language } from '@/lib/i18n'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Copy, Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Copy, Eye, EyeOff, Laptop, RefreshCw, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import {
   Field,
   FieldContent,
@@ -36,6 +30,41 @@ import {
 import { connectionMode, DEFAULT_RELAY_PORT } from '@/lib/local-mcp'
 import type { AppState, Settings } from '@/lib/types'
 import { Choice, ErrorAlert } from './panel-helpers'
+
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <section className="grid gap-4 py-8 first:pt-0 last:pb-0 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+      <div className="space-y-1.5">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+      <Card className="shadow-xs">{children}</Card>
+    </section>
+  )
+}
+
+const connectionModes = [
+  {
+    value: 'local',
+    title: '本地 MCP',
+    text: 'Agent 和浏览器在同一台电脑上时使用，无需部署服务',
+    icon: Laptop,
+  },
+  {
+    value: 'server',
+    title: 'HTTP / 远程服务',
+    text: '连接你部署的 CookieTap 服务，脚本和其他设备也能调用',
+    icon: Server,
+  },
+] as const
 
 export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () => Promise<void> }) {
   const language = useLanguage()
@@ -95,35 +124,54 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
   const local = connectionMode(config) === 'local'
   const connecting = data.status.state === 'connecting'
   return (
-    <div className="max-w-2xl space-y-6">
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">{t('连接')}</CardTitle>
-          <CardDescription>
-            {t('Agent 通过本地 MCP 或远程服务访问本浏览器的 Cookie')}
-          </CardDescription>
-        </CardHeader>
+    <div className="divide-y">
+      <SettingsSection
+        title={t('连接')}
+        description={t('Agent 通过本地 MCP 或远程服务访问本浏览器的 Cookie')}
+      >
         <form onSubmit={submit} className="flex flex-col gap-6">
           <CardContent>
             <FieldGroup className="gap-5">
-              <Field>
-                <FieldLabel htmlFor="connection-mode">{t('连接方式')}</FieldLabel>
-                <Choice
-                  id="connection-mode"
-                  label={t('连接方式')}
-                  value={connectionMode(config)}
-                  options={{ local: t('本地 MCP'), server: t('HTTP / 远程服务') }}
-                  className="w-full"
-                  onChange={(value) =>
-                    setConfig({ ...config, connectionMode: value as 'local' | 'server' })
-                  }
-                />
+              <fieldset className="space-y-3">
+                <legend className="mb-3 text-sm font-medium">{t('连接方式')}</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {connectionModes.map((mode) => {
+                    const checked = connectionMode(config) === mode.value
+                    return (
+                      <label
+                        key={mode.value}
+                        className="flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                      >
+                        <mode.icon
+                          className={cn(
+                            'mt-0.5 size-4 shrink-0 text-muted-foreground',
+                            checked && 'text-primary',
+                          )}
+                        />
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <span className="block text-sm font-medium">{t(mode.title)}</span>
+                          <span className="block text-xs leading-relaxed text-muted-foreground">
+                            {t(mode.text)}
+                          </span>
+                        </span>
+                        <input
+                          type="radio"
+                          name="connection-mode"
+                          aria-label={t(mode.title)}
+                          className="mt-0.5 size-4 shrink-0 accent-primary outline-none"
+                          checked={checked}
+                          onChange={() => setConfig({ ...config, connectionMode: mode.value })}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
                 {local && (
-                  <FieldDescription>
+                  <p className="text-sm text-muted-foreground">
                     {t('把本浏览器的密钥填入 Agent 的 MCP 配置即可自动连接')}
-                  </FieldDescription>
+                  </p>
                 )}
-              </Field>
+              </fieldset>
               {local ? (
                 <Field>
                   <FieldLabel htmlFor="local-port">{t('本机中继端口')}</FieldLabel>
@@ -140,6 +188,9 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
                       setConfig({ ...config, localPort: Number(event.target.value) })
                     }
                   />
+                  <FieldDescription>
+                    {t('需与 Agent 的 MCP 配置一致，端口没有冲突时不用改')}
+                  </FieldDescription>
                 </Field>
               ) : (
                 <>
@@ -196,6 +247,7 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
                       maxLength={128}
                       onChange={(event) => setConfig({ ...config, alias: event.target.value })}
                     />
+                    <FieldDescription>{t('有多个浏览器时用来区分')}</FieldDescription>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="browser-id">{t('浏览器 ID')}</FieldLabel>
@@ -246,15 +298,12 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
             </Button>
           </CardFooter>
         </form>
-      </Card>
+      </SettingsSection>
 
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">{t('调用日志')}</CardTitle>
-          <CardDescription>
-            {t('日志保存在本浏览器，切换连接方式或中继未运行时也能查看')}
-          </CardDescription>
-        </CardHeader>
+      <SettingsSection
+        title={t('调用日志')}
+        description={t('日志保存在本浏览器，切换连接方式或中继未运行时也能查看')}
+      >
         <CardContent>
           <form onSubmit={saveLimit}>
             <Field
@@ -289,13 +338,9 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
             </Field>
           </form>
         </CardContent>
-      </Card>
+      </SettingsSection>
 
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">{t('界面')}</CardTitle>
-          <CardDescription>{t('管理页与弹窗的显示偏好')}</CardDescription>
-        </CardHeader>
+      <SettingsSection title={t('界面')} description={t('管理页与弹窗的显示偏好')}>
         <CardContent>
           <Field
             orientation="horizontal"
@@ -321,7 +366,7 @@ export function SettingsPanel({ data, onSaved }: { data: AppState; onSaved: () =
             />
           </Field>
         </CardContent>
-      </Card>
+      </SettingsSection>
     </div>
   )
 }

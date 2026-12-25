@@ -1,10 +1,11 @@
 import { validatePolicy } from './engine'
 import { defaultBrowserAlias } from './browser'
+import { WAITING_FOR_AGENT } from './local-mcp'
 import type { AccessKey, AppState, Policy, RuntimeStatus, Settings } from './types'
 
 export const offline: RuntimeStatus = {
   state: 'offline',
-  message: '等待 Agent 启动 CookieTap MCP',
+  message: WAITING_FOR_AGENT,
   registered: 0,
 }
 let initializing: Promise<Settings> | undefined

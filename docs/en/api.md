@@ -27,7 +27,7 @@ CookieTap exposes a straightforward HTTP JSON API for scripts, backend services,
 
 ## GET /api/v1/pull
 
-Reads matching Cookies live from the browser bound to your key. Without query parameters, every enabled policy bound to the key runs and results are combined. Disabled policies and unauthorized origins are skipped.
+Reads matching Cookies live from the browser bound to your key. Without query parameters, every enabled policy bound to the key runs and results are combined. Disabled policies and unauthorized origins are skipped and reported in `policies`.
 
 | Query param | Type | Description |
 | --- | --- | --- |
@@ -72,6 +72,9 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
       "sameSite": "lax",
       "storeId": "0"
     }
+  ],
+  "policies": [
+    { "policyId": "policy-id", "policyName": "Example session", "status": "ok" }
   ]
 }
 ```
@@ -89,16 +92,29 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 | `httpOnly` / `secure` | `HttpOnly` and `Secure` flags |
 | `session` / `hostOnly` | Session-only and host-only flags |
 | `sameSite` | `lax`, `strict`, `no_restriction` (None), or `unspecified` |
-| `storeId` | Browser Cookie store ID (default non-partitioned store only) |
+| `storeId` | Browser Cookie store ID (default store only) |
+| `partitionKey` | Present only on partitioned (CHIPS) Cookies: the top-level site they belong to. Ordinary Cookies are listed first |
 
 **Response notes:**
 
-- No matches returns HTTP 200 with `results: []`
+- No matches returns HTTP 200 with `results: []`; see [Policy Status](#policy-status) for the reason
 - `type=cookie` always returns a plain string, even if it looks like JSON
 - `type=json_extract` keeps matched array nodes (including `[]`) intact inside a single result's `value`
 - `0`, `false`, `""`, `null`, `{}`, and `[]` all count as valid extracted matches
 - A Cookie matching multiple policies produces one entry per match rather than overwriting by name
 - Identical concurrent reads are deduplicated into a single browser call and immediately released with no caching; each HTTP request is audited separately
+
+### Policy Status
+
+`policies` explains the outcome of each policy in the request with `policyId`, `policyName`, and `status`. It never reveals Cookie names or values, and is omitted when an older extension is connected.
+
+| `status` | Meaning |
+| --- | --- |
+| `ok` | At least one result returned |
+| `no_match` | No Cookie met the conditions; the user may not be logged in |
+| `extract_failed` | Cookies were found, but decoding, JSON parsing, or extraction produced no matching value |
+| `not_authorized` | Site access for this policy is not fully granted and nothing was read |
+| `disabled` | The policy is disabled |
 
 ### Read Errors
 
@@ -134,10 +150,14 @@ curl --fail-with-body http://127.0.0.1:8787/api/v1/status \
     "id": "browser-id",
     "alias": "Chrome 147.0.1",
     "state": "online"
-  }
+  },
+  "policies": [
+    { "id": "policy-id", "name": "Example session", "type": "cookie", "enabled": true, "allowWrite": false }
+  ]
 }
 ```
 
+- `policies` lists the policies bound to this key, for use with the `policy` parameter; match conditions are not included
 - `online` and `paused` are independent — a browser can be online and paused at the same time
 - `browser.state` is `online`, `reconnecting`, `offline`, or `paused` (`paused` takes precedence)
 - Known keys return `200` even when offline; unregistered keys after a server restart return `401`
@@ -225,6 +245,9 @@ Rules evaluate the Cookie's literal domain, path, name, and raw value. Non-empty
 | `prefix` | Matches strings starting with the pattern |
 | `suffix` | Matches strings ending with the pattern |
 | `contains` | Matches strings containing the pattern |
+| `list` | Equals any one of the listed names, separated by commas or spaces; Cookie names only |
+| `site` | Ignores the leading dot and matches the domain plus all subdomains; domains only |
+| `host` | Ignores the leading dot and matches that domain only; domains only |
 | `regex` | Linear-time RE2 search (use `^` / `$` for full match; backreferences and lookaround are unsupported) |
 
 ### JSONPath syntax

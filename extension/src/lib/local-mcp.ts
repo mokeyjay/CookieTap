@@ -1,5 +1,7 @@
 import type { AccessKey, Settings } from './types'
 
+export const WAITING_FOR_AGENT = '等待 Agent 启动 CookieTap MCP'
+export const KEY_MISMATCH = 'MCP 密钥未匹配，请确认 Agent 配置了本浏览器中已启用的密钥'
 export const DEFAULT_RELAY_PORT = 17877
 
 export function connectionMode(config: Settings): 'local' | 'server' {
