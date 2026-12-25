@@ -30,6 +30,10 @@ let fingerprint = ''
 let epoch = 0
 let serial = 0
 let retry = 1000
+// 本地中继随 Agent 启停，需短间隔探测，否则 Agent 首次调用会早于扩展连接。
+const LOCAL_RETRY_LIMIT = 5000
+const SERVER_RETRY_LIMIT = 30000
+let retryLimit = LOCAL_RETRY_LIMIT
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let heartbeat: ReturnType<typeof setInterval> | undefined
 let currentSync = Promise.resolve()
@@ -99,11 +103,14 @@ async function register(snapshot: AppState, socket: WebSocket) {
 }
 function scheduleRetry() {
   if (authFailed || reconnectTimer) return
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = undefined
-    reconcile()
-  }, retry)
-  retry = Math.min(retry * 2, 30000)
+  reconnectTimer = setTimeout(
+    () => {
+      reconnectTimer = undefined
+      reconcile()
+    },
+    Math.min(retry, retryLimit),
+  )
+  retry = Math.min(retry * 2, retryLimit)
 }
 function reconcile() {
   currentSync = currentSync.then(sync).catch(async () => {
@@ -115,6 +122,7 @@ async function sync() {
   const snapshot = await state()
   const config = snapshot.settings
   const local = connectionMode(config) === 'local'
+  retryLimit = local ? LOCAL_RETRY_LIMIT : SERVER_RETRY_LIMIT
   const address = connectionAddress(config)
   const next = [local, address, config.token, config.browserId, config.alias].join('\n')
   if (next !== fingerprint) {
@@ -388,9 +396,7 @@ async function sync() {
       await status({
         state: errors.length ? 'error' : 'online',
         registered: message.acceptedKeyHashes?.length ?? 0,
-        message: errors.length
-          ? '密钥注册失败，请检查策略绑定或重复密钥'
-          : '已连接，等待调用',
+        message: errors.length ? '密钥注册失败，请检查策略绑定或重复密钥' : '已连接，等待调用',
         lastConnected: Date.now(),
       })
       return

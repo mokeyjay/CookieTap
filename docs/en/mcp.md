@@ -138,7 +138,7 @@ The default config directory depends on your OS: `~/Library/Application Support`
 | Symptom | Fix |
 | --- | --- |
 | Stuck on "Waiting for Agent" | Check that CookieTap MCP is enabled in your host, the command path is valid, and there are no startup errors; then click **Reconnect** |
-| "MCP key mismatch" or `INVALID_KEY` | Confirm the key belongs to this browser profile, is enabled, unexpired, and bound to a policy; wait a few seconds for initial registration |
+| "MCP key mismatch" or `INVALID_KEY` | Confirm the key belongs to this browser profile, is enabled, unexpired, and bound to a policy; right after the Agent starts, calls wait up to 15 seconds for the extension, so if it still fails check that the browser is open |
 | Port already in use | Change both `COOKIETAP_RELAY_PORT` and the extension's **Local relay port** |
 | Another version is running | Close all old Agent sessions and wait for the previous relay to exit |
 | Tool call fails | Check the returned error code — MCP enforces the exact same policy and permission rules as HTTP |

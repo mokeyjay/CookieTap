@@ -31,6 +31,8 @@ type Config struct {
 	AuthenticateLocal func(context.Context, *websocket.Conn, *Message) error
 	WrapLocalRequest  func(string, string, map[string]any) (any, error)
 	VerifyLocalKey    func(string, string, string, Key) bool
+	// LocalKeyDeadline 返回等待某个密钥首次注册的截止时间：中继刚启动时扩展尚未重连，不能立即判为无效。
+	LocalKeyDeadline func(hash string) time.Time
 }
 type route struct {
 	Key        Key
@@ -74,6 +76,7 @@ type Server struct {
 	mu       sync.RWMutex
 	browsers map[string]*browserState
 	keys     map[string]*route
+	revoked  map[string]bool // 曾注册、后被扩展撤销的密钥，无需再等待注册
 	changed  chan struct{}
 	serial   atomic.Uint64
 	flights  singleflight.Group
@@ -90,7 +93,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("闪断窗口不能为负数")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Server{cfg: cfg, ctx: ctx, cancel: cancel, browsers: map[string]*browserState{}, keys: map[string]*route{}, changed: make(chan struct{})}, nil
+	return &Server{cfg: cfg, ctx: ctx, cancel: cancel, browsers: map[string]*browserState{}, keys: map[string]*route{}, revoked: map[string]bool{}, changed: make(chan struct{})}, nil
 }
 func (s *Server) notify() { close(s.changed); s.changed = make(chan struct{}) }
 func (s *Server) Close() {
@@ -370,9 +373,13 @@ func (s *Server) register(b *browserState, c *client, m Message) error {
 	for hash, registered := range s.keys {
 		if registered.BrowserID == b.ID && !seen[hash] {
 			delete(s.keys, hash)
+			if s.cfg.LocalKeyDeadline != nil && len(s.revoked) < 4096 {
+				s.revoked[hash] = true
+			}
 		}
 	}
 	for _, k := range m.Keys {
+		delete(s.revoked, k.Hash)
 		if previous := s.keys[k.Hash]; previous != nil && reflect.DeepEqual(previous.Key, k) {
 			continue
 		}
@@ -388,14 +395,46 @@ func (s *Server) identify(r *http.Request) (string, *route, *APIError) {
 	if len(parts) != 2 || parts[0] != "Bearer" || len(parts[1]) != 46 || !strings.HasPrefix(parts[1], "ct_") {
 		return "", nil, problem(401, "INVALID_KEY", "密钥无效或尚未注册")
 	}
-	hash := Hash(parts[1])
+	s.awaitRegistration(r.Context(), Hash(parts[1]))
+	return s.lookup(parts[1])
+}
+
+// awaitRegistration 等待本地密钥首次注册；已注册、已撤销或超过截止时间时立即返回。
+func (s *Server) awaitRegistration(ctx context.Context, hash string) {
+	if s.cfg.LocalKeyDeadline == nil {
+		return
+	}
+	timer := time.NewTimer(time.Until(s.cfg.LocalKeyDeadline(hash)))
+	defer timer.Stop()
+	for {
+		s.mu.RLock()
+		done := s.keys[hash] != nil || s.revoked[hash]
+		changed := s.changed
+		s.mu.RUnlock()
+		if done {
+			return
+		}
+		select {
+		case <-changed:
+		case <-timer.C:
+			return
+		case <-ctx.Done():
+			return
+		case <-s.ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *Server) lookup(secret string) (string, *route, *APIError) {
+	hash := Hash(secret)
 	s.mu.RLock()
 	entry := s.keys[hash]
 	s.mu.RUnlock()
 	if entry == nil || entry.Key.ExpiresAt > 0 && entry.Key.ExpiresAt <= time.Now().UnixMilli() {
 		return hash, nil, problem(401, "INVALID_KEY", "密钥无效或已过期")
 	}
-	if s.cfg.VerifyLocalKey != nil && !s.cfg.VerifyLocalKey(parts[1], entry.LocalNonce, entry.BrowserID, entry.Key) {
+	if s.cfg.VerifyLocalKey != nil && !s.cfg.VerifyLocalKey(secret, entry.LocalNonce, entry.BrowserID, entry.Key) {
 		return hash, nil, problem(401, "INVALID_KEY", "密钥注册证明无效")
 	}
 	return hash, entry, nil
@@ -421,6 +460,27 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	response := map[string]any{"online": online, "paused": b.Paused, "browser": map[string]string{"id": b.ID, "alias": b.Alias, "state": state}}
 	s.mu.RUnlock()
 	writeJSON(w, 200, response)
+}
+
+// acquire 等待浏览器就绪。本地模式每次重连都会更换注册证明，路由随之替换；
+// 授权内容未变时改用新路由继续，避免把重连误报为密钥撤销。
+func (s *Server) acquire(r *http.Request, hash string, entry *route) (*route, *client, Browser, *APIError) {
+	for {
+		c, info, e := s.ready(r.Context(), hash, entry)
+		if e == nil || e.Code != "INVALID_KEY" || s.cfg.VerifyLocalKey == nil {
+			return entry, c, info, e
+		}
+		_, next, err := s.lookup(strings.TrimPrefix(strings.Join(strings.Fields(r.Header.Get("Authorization")), " "), "Bearer "))
+		if err != nil || next.BrowserID != entry.BrowserID {
+			return entry, c, info, e
+		}
+		before, after := entry.Key, next.Key
+		before.LocalProof, after.LocalProof = "", ""
+		if !reflect.DeepEqual(before, after) {
+			return entry, c, info, e
+		}
+		entry = next
+	}
 }
 func (s *Server) ready(ctx context.Context, hash string, entry *route) (*client, Browser, *APIError) {
 	for {
@@ -508,7 +568,7 @@ func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 	if e == nil {
 		var c *client
 		var info Browser
-		c, info, e = s.ready(r.Context(), hash, entry)
+		entry, c, info, e = s.acquire(r, hash, entry)
 		if e == nil {
 			servingClient = c
 			servingEpoch = c.stateEpoch.Load()

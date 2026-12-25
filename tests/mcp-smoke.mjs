@@ -81,7 +81,7 @@ class MCP {
       const timer = setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`MCP ${method} 超时：${this.stderr}`))
-      }, 15000)
+      }, 30000)
       this.pending.set(id, { resolve, reject, timer })
       this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
     })

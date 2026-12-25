@@ -20,6 +20,9 @@ import (
 
 const DefaultPort = 17877
 
+// registrationWait 覆盖扩展的最长重连间隔（5 秒）、健康检查与握手时间。
+const registrationWait = 15 * time.Second
+
 type Config struct {
 	Port        int
 	StateDir    string
@@ -39,6 +42,7 @@ type lease struct {
 	Key     string `json:"key"`
 	Release bool   `json:"release,omitempty"`
 	expires time.Time
+	since   time.Time // 该密钥开始被持续租用的时间
 }
 
 type Server struct {
@@ -91,11 +95,23 @@ func NewServer(cfg Config) (*Server, error) {
 		Address: cfg.address(), Token: randomSecret(), Version: cookietap.Version, PID: os.Getpid(),
 	}}
 	// 调用日志由网关推送给扩展保存，本机中继不再落盘。
-	s.gateway, err = gateway.New(gateway.Config{AuthenticateLocal: s.authenticate, WrapLocalRequest: s.wrapRequest, VerifyLocalKey: verifyKey, Grace: 3 * time.Second, PullTimeout: 5 * time.Second})
+	s.gateway, err = gateway.New(gateway.Config{AuthenticateLocal: s.authenticate, WrapLocalRequest: s.wrapRequest, VerifyLocalKey: verifyKey, LocalKeyDeadline: s.registrationDeadline, Grace: 3 * time.Second, PullTimeout: 5 * time.Second})
 	if err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// registrationDeadline 从密钥首次租用起计时，避免配置错误的密钥每次调用都重复等待。
+func (s *Server) registrationDeadline(hash string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, value := range s.leases {
+		if gateway.Hash(value.Key) == hash {
+			return value.since.Add(registrationWait)
+		}
+	}
+	return time.Time{}
 }
 
 func (s *Server) Close() {
@@ -136,7 +152,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Too many clients", http.StatusTooManyRequests)
 			return
 		} else {
-			value.expires = time.Now().Add(s.cfg.LeaseTTL)
+			now := time.Now()
+			value.since = now
+			for _, existing := range s.leases {
+				if existing.Key == value.Key && existing.since.Before(value.since) {
+					value.since = existing.since
+				}
+			}
+			value.expires = now.Add(s.cfg.LeaseTTL)
 			s.leases[value.ID] = value
 		}
 		s.idleAt = time.Now()

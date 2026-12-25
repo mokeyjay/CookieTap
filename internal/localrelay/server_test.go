@@ -2,6 +2,7 @@ package localrelay
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -234,5 +235,101 @@ func TestHealthOriginMatchesGateway(t *testing.T) {
 		if test.status == http.StatusOK && test.origin != "" && w.Header().Get("Access-Control-Allow-Origin") != test.origin {
 			t.Fatal("扩展就绪检查缺少 CORS 许可", test.origin)
 		}
+	}
+}
+
+// connectBrowser 模拟扩展完成一次本地握手并注册密钥。
+func connectBrowser(t *testing.T, ts *httptest.Server, keys ...gateway.Key) *websocket.Conn {
+	t.Helper()
+	hash := gateway.Hash(testKey)
+	conn := dial(t, ts)
+	challenge := frame(t, conn, gateway.Message{Type: "auth.local", BrowserID: "browser-a", KeyHashes: []string{hash}})
+	nonce, _ := challenge["nonce"].(string)
+	if reply := frame(t, conn, map[string]string{"type": "auth.proof", "proof": Proof(testKey, "browser", nonce, hash, "browser-a")}); reply["type"] != "auth.ok" {
+		t.Fatal(reply)
+	}
+	for i := range keys {
+		keys[i].LocalProof = Proof(testKey, "registration", nonce, keys[i].Hash+":"+keys[i].ID, "browser-a")
+	}
+	frame(t, conn, gateway.Message{Type: "keys.register", Keys: keys})
+	return conn
+}
+
+func callAsync(ts *httptest.Server, path string) chan int {
+	done := make(chan int, 1)
+	go func() {
+		r, _ := http.NewRequest(http.MethodGet, ts.URL+path, nil)
+		r.Header.Set("Authorization", "Bearer "+testKey)
+		response, err := ts.Client().Do(r)
+		if err != nil {
+			done <- 0
+			return
+		}
+		response.Body.Close()
+		done <- response.StatusCode
+	}()
+	return done
+}
+
+func localKey() gateway.Key {
+	return gateway.Key{ID: "key-a", Hash: gateway.Hash(testKey), Policies: []gateway.Policy{{ID: "p1", Name: "测试"}}}
+}
+
+func TestCallWaitsForInitialRegistration(t *testing.T) {
+	s, ts := fixture(t)
+	client := &Client{http: ts.Client(), id: randomSecret(), key: testKey}
+	if !client.renew(context.Background(), s.control, false) {
+		t.Fatal("租约注册失败")
+	}
+	done := callAsync(ts, "/api/v1/status")
+	select {
+	case code := <-done:
+		t.Fatal("扩展尚未连接时不应立即失败", code)
+	case <-time.After(200 * time.Millisecond):
+	}
+	conn := connectBrowser(t, ts, localKey())
+	if code := <-done; code != http.StatusOK {
+		t.Fatal("扩展注册后等待中的调用应成功", code)
+	}
+	// 撤销后立即失败，不再等待。
+	frame(t, conn, gateway.Message{Type: "keys.register"})
+	started := time.Now()
+	if code := <-callAsync(ts, "/api/v1/status"); code != http.StatusUnauthorized || time.Since(started) > time.Second {
+		t.Fatal("已撤销的密钥应立即拒绝", code, time.Since(started))
+	}
+}
+
+func TestRegistrationDeadlineIsAnchoredToFirstLease(t *testing.T) {
+	s, ts := fixture(t)
+	started := time.Now().Add(-time.Minute)
+	s.leases["old"] = lease{ID: "old", Key: testKey, expires: time.Now().Add(time.Minute), since: started}
+	client := &Client{http: ts.Client(), id: randomSecret(), key: testKey}
+	if !client.renew(context.Background(), s.control, false) || !s.leases[client.id].since.Equal(started) {
+		t.Fatal("同一密钥的新租约和续约必须沿用最初时间")
+	}
+	begin := time.Now()
+	if code := <-callAsync(ts, "/api/v1/status"); code != http.StatusUnauthorized || time.Since(begin) > time.Second {
+		t.Fatal("超过等待期后应立即返回", code)
+	}
+}
+
+func TestReconnectDuringCallIsNotReportedAsRevoked(t *testing.T) {
+	s, ts := fixture(t)
+	s.leases["client"] = lease{ID: "client", Key: testKey, expires: time.Now().Add(time.Minute), since: time.Now()}
+	connectBrowser(t, ts, localKey()).CloseNow()
+	time.Sleep(100 * time.Millisecond)
+	done := callAsync(ts, "/api/v1/pull")
+	time.Sleep(100 * time.Millisecond)
+	conn := connectBrowser(t, ts, localKey())
+	request := frame(t, conn, nil)
+	if request["type"] != "local.request" {
+		t.Fatal("重连后应继续派发等待中的读取", request)
+	}
+	payload, _ := base64.RawURLEncoding.DecodeString(request["payload"].(string))
+	var signed gateway.Message
+	_ = json.Unmarshal(payload, &signed)
+	frame(t, conn, gateway.Message{Type: "pull.res", ReqID: signed.ReqID})
+	if code := <-done; code != http.StatusOK {
+		t.Fatal("重连不应被误报为密钥撤销", code)
 	}
 }

@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -95,7 +94,7 @@ func (s *Server) setCookie(w http.ResponseWriter, r *http.Request) {
 	}
 	var response SetResponse
 	if e == nil {
-		response, e = s.exchangeSet(r.Context(), hash, entry, selected, input.Cookie)
+		response, e = s.exchangeSet(r, hash, entry, selected, input.Cookie)
 	}
 	row.LatencyMS = time.Since(started).Milliseconds()
 	if e == nil {
@@ -128,12 +127,13 @@ func validCookieInput(input SetRequest) bool {
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (c.Path == nil || len(*c.Path) <= 4096) && (c.Domain == nil || len(*c.Domain) <= 256)
 }
 
-func (s *Server) exchangeSet(ctx context.Context, hash string, entry *route, policy Policy, input *CookieInput) (SetResponse, *APIError) {
+func (s *Server) exchangeSet(r *http.Request, hash string, entry *route, policy Policy, input *CookieInput) (SetResponse, *APIError) {
+	ctx := r.Context()
 	var response SetResponse
 	if ctx.Err() != nil {
 		return response, problem(408, "REQUEST_CANCELLED", "请求已取消，未执行写入")
 	}
-	c, info, e := s.ready(ctx, hash, entry)
+	entry, c, info, e := s.acquire(r, hash, entry)
 	if e != nil {
 		return response, e
 	}

@@ -35,7 +35,8 @@ func NewClient(cfg Config, key string) (*Client, error) {
 		return nil, err
 	}
 	return &Client{cfg: cfg, key: key, id: randomSecret(), http: &http.Client{
-		Transport: &http.Transport{Proxy: nil}, Timeout: 12 * time.Second,
+		// 须长于等待注册（15 秒）、断线宽限（3 秒）与浏览器响应（5 秒）之和。
+		Transport: &http.Transport{Proxy: nil}, Timeout: 30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
 }

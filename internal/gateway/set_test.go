@@ -37,7 +37,7 @@ func TestCancelledSetDoesNotDispatch(t *testing.T) {
 	entry := app.keys[key.Hash]
 	app.mu.RUnlock()
 	value := "unused"
-	_, e := app.exchangeSet(ctx, key.Hash, entry, key.Policies[0], &CookieInput{URL: "https://example.com/", Name: "session", Value: &value})
+	_, e := app.exchangeSet(httptest.NewRequest("POST", "/api/v1/set", nil).WithContext(ctx), key.Hash, entry, key.Policies[0], &CookieInput{URL: "https://example.com/", Name: "session", Value: &value})
 	if e == nil || e.Code != "REQUEST_CANCELLED" {
 		t.Fatal(e)
 	}
