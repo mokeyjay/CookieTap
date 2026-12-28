@@ -8,6 +8,8 @@ type Selector =
   | { kind: 'filter'; test: Predicate }
 type Step = { recursive: boolean; selectors: Selector[] }
 type Predicate = (node: JsonValue, root: JsonValue) => boolean
+/** 单个 Cookie 的遍历或命中数超过上限，只影响所属策略。 */
+export class JSONPathLimitError extends Error {}
 const missing = Symbol('missing')
 type Term = (node: JsonValue, root: JsonValue) => JsonValue | typeof missing
 const children = (v: JsonValue): JsonValue[] =>
@@ -220,7 +222,7 @@ export function compileJSONPath(source: string): (root: JsonValue) => JsonValue[
     let visited = 0
     let values: JsonValue[] = [root]
     const budget = () => {
-      if (++visited > 10000) throw new Error('JSONPath 遍历超过 10000 节点上限')
+      if (++visited > 10000) throw new JSONPathLimitError('JSONPath 遍历超过 10000 节点上限')
     }
     for (const step of steps) {
       const output: JsonValue[] = []
@@ -270,7 +272,7 @@ export function compileJSONPath(source: string): (root: JsonValue) => JsonValue[
           }
         }
       }
-      if (output.length > 1000) throw new Error('JSONPath 命中超过 1000 项上限')
+      if (output.length > 1000) throw new JSONPathLimitError('JSONPath 命中超过 1000 项上限')
       values = output
     }
     return values

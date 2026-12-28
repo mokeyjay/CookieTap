@@ -394,8 +394,8 @@ func TestPolicyVersionCancelsOldPull(t *testing.T) {
 	key.Policies[0].UpdatedAt = 123
 	send(t, c, Message{Type: "keys.register", Keys: []Key{key}})
 	receive(t, c)
-	if got := <-ch; got.status != 401 {
-		t.Fatalf("策略修改后旧拉取未撤销：%d %s", got.status, got.body)
+	if got := <-ch; got.status != 503 || !strings.Contains(string(got.body), "BROWSER_CHANGED") {
+		t.Fatalf("策略修改后旧拉取应作废并提示重试：%d %s", got.status, got.body)
 	}
 	if got := request(ts, "/api/v1/status"); got.status != 200 {
 		t.Fatal("策略更新意外撤销了 Key")
@@ -449,5 +449,33 @@ func TestPolicyListAndOutcomes(t *testing.T) {
 	}
 	if got = reply(Message{Error: &APIError{Code: "RESULT_LIMIT"}}); got.status != 502 || !strings.Contains(string(got.body), "RESULT_LIMIT") {
 		t.Fatalf("超限原因丢失：%d %s", got.status, got.body)
+	}
+}
+
+func TestRevokedKeyDuringPullIsInvalid(t *testing.T) {
+	_, ts, key := fixture(t)
+	c := connect(t, ts, "a", []Key{key})
+	ch := async(ts, "/api/v1/pull")
+	receive(t, c)
+	send(t, c, Message{Type: "keys.register", Keys: []Key{}})
+	receive(t, c)
+	if got := <-ch; got.status != 401 || !strings.Contains(string(got.body), "INVALID_KEY") {
+		t.Fatalf("读取途中撤销密钥应返回 INVALID_KEY：%d %s", got.status, got.body)
+	}
+}
+
+func TestCookieValueIsNotHTMLEscaped(t *testing.T) {
+	_, ts, key := fixture(t)
+	c := connect(t, ts, "a", []Key{key})
+	ch := async(ts, "/api/v1/pull")
+	var id string
+	json.Unmarshal(receive(t, c)["reqId"], &id)
+	// 扩展使用 JSON.stringify，不转义这些字符；直接发送原文，避免 Go 编码器先行转义。
+	raw := `{"type":"pull.res","reqId":"` + id + `","results":[{"policyId":"p1","type":"json_extract","value":"a=1&b=<2>"}]}`
+	if err := c.Write(context.Background(), websocket.MessageText, []byte(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-ch; got.status != 200 || !strings.Contains(string(got.body), `"a=1&b=<2>"`) {
+		t.Fatalf("Cookie 值不应被转义：%d %s", got.status, got.body)
 	}
 }

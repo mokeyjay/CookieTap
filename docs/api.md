@@ -112,7 +112,7 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 | --- | --- |
 | `ok` | 至少返回一条结果 |
 | `no_match` | 没有符合条件的 Cookie，可能是用户尚未登录 |
-| `extract_failed` | 找到了 Cookie，但未能解码、解析 JSON 或提取到符合条件的值 |
+| `extract_failed` | 找到了 Cookie，但未能解码、解析 JSON 或提取到符合条件的值；JSONPath 超过遍历或命中上限时也返回此状态，该策略不返回任何结果 |
 | `not_authorized` | 浏览器尚未完整授予该策略的网站权限，且没有读到结果 |
 | `disabled` | 策略已停用 |
 

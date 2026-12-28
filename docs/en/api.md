@@ -112,7 +112,7 @@ curl --fail-with-body --get http://127.0.0.1:8787/api/v1/pull \
 | --- | --- |
 | `ok` | At least one result returned |
 | `no_match` | No Cookie met the conditions; the user may not be logged in |
-| `extract_failed` | Cookies were found, but decoding, JSON parsing, or extraction produced no matching value |
+| `extract_failed` | Cookies were found, but decoding, JSON parsing, or extraction produced no matching value; also returned, with no results for that policy, when JSONPath exceeds its traversal or match limits |
 | `not_authorized` | Site access for this policy is not fully granted and nothing was read |
 | `disabled` | The policy is disabled |
 

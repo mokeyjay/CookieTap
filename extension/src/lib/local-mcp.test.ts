@@ -28,7 +28,7 @@ describe('本地 MCP', () => {
       needsAttention({ state, message, registered: 0 }, local)
     expect(check('offline', true, WAITING_FOR_AGENT)).toBe(false)
     expect(check('offline', true, '连接已断开，正在重试…')).toBe(false)
-    expect(check('offline', true, KEY_MISMATCH)).toBe(true)
+    expect(check('offline', true, KEY_MISMATCH)).toBe(false)
     expect(check('offline', false)).toBe(true)
     for (const local of [true, false]) {
       expect(check('online', local)).toBe(false)

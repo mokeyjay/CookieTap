@@ -8,9 +8,12 @@ export function connectionMode(config: Settings): 'local' | 'server' {
   return config.connectionMode ?? (config.serverUrl && config.token ? 'server' : 'local')
 }
 
-/** 是否需要用户处理，决定工具栏图标是否显示红点。本地中继随 Agent 启停，断开属于正常待机。 */
+/**
+ * 是否需要用户处理，决定工具栏图标是否显示红点。本地中继随 Agent 启停，断开属于正常待机；
+ * 密钥未匹配也可能只是 Agent 正在使用另一个浏览器，仅在状态标签中提示。
+ */
 export function needsAttention(status: RuntimeStatus, local: boolean): boolean {
-  if (status.state === 'offline') return !local || status.message === KEY_MISMATCH
+  if (status.state === 'offline') return !local
   return ['unconfigured', 'auth_error', 'error'].includes(status.state)
 }
 

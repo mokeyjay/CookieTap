@@ -123,7 +123,7 @@ function Popup() {
                 {data?.settings.alias || t('当前浏览器')}
               </p>
             </div>
-            {online && (
+            {data && (
               <ReadingButton
                 className="w-full"
                 paused={paused}

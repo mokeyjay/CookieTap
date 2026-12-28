@@ -31,6 +31,27 @@ const cookie: Cookie = {
   secure: true,
 }
 describe('匹配与域名授权', () => {
+  it('JSONPath 超限只让所属策略失败，不影响其他策略，也不返回部分结果', () => {
+    const broken = {
+      ...policy,
+      id: 'p2',
+      jsonExtract: { decode: 'none' as const, jsonPath: '$[*]' },
+    }
+    const cookies = [
+      { ...cookie, value: '[1]' },
+      { ...cookie, name: 'big', value: JSON.stringify(Array(1200).fill(1)) },
+    ]
+    const { results, statuses } = evaluateWithStatus(
+      [broken, policy],
+      cookies,
+      policy.allowedOrigins,
+    )
+    expect(statuses).toEqual([
+      { policyId: 'p2', status: 'extract_failed' },
+      { policyId: 'p1', status: 'ok' },
+    ])
+    expect(results.every((item) => item.policyId === 'p1')).toBe(true)
+  })
   it('保留 Cookie 属性，JSONPath 大小仍按原始 Cookie 的 UTF-8 字节计算', () => {
     const original = {
       ...cookie,

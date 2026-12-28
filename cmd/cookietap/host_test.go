@@ -55,3 +55,27 @@ func TestHostGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthProbeWithCustomHosts(t *testing.T) {
+	hosts, _ := allowedHosts("0.0.0.0:8787", "tap.example.com")
+	handler := hostGuard(hosts, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	for _, test := range []struct {
+		host, path string
+		status     int
+	}{
+		{"127.0.0.1:8787", "/healthz", http.StatusOK},
+		{"127.0.0.1:8787", "/api/v1/status", http.StatusForbidden},
+		{"evil.example", "/healthz", http.StatusForbidden},
+		{"tap.example.com", "/api/v1/status", http.StatusOK},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "http://placeholder"+test.path, nil)
+		r.Host = test.host
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != test.status {
+			t.Fatal(test, w.Code)
+		}
+	}
+}

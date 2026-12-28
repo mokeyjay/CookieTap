@@ -1,5 +1,5 @@
 import { RE2JS } from 're2js'
-import { compileJSONPath } from './jsonpath'
+import { compileJSONPath, JSONPathLimitError } from './jsonpath'
 import { parseHostPermission } from './host-permissions'
 import type { Cookie, JsonValue, MatchRule, Policy, PolicyStatus, PullResult } from './types'
 
@@ -224,7 +224,14 @@ export function evaluateWithStatus(
         } catch {
           continue
         }
-        values = query(document)
+        try {
+          values = query(document)
+        } catch (error) {
+          if (!(error instanceof JSONPathLimitError)) throw error
+          // 只让本策略失败，且不返回被截断的部分结果。
+          results.length = before
+          break
+        }
       }
       for (const value of values) {
         if (

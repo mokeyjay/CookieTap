@@ -8,12 +8,12 @@ A summary of verification and acceptance testing across project milestones. All 
 
 ## Core Pipeline & Foundations (Stages 1–5)
 
-- **Go gateway & audit**: Passed race detection (`go test -race`) and static checks covering profile routing, pause/revocation mid-request, disconnect grace windows, timeouts, Origin blocking, token auth, concurrent read deduplication, and in-memory / SQLite audit persistence
+- **Go gateway & audit**: Passed race detection (`go test -race`) and static checks covering profile routing, pause/revocation mid-request, disconnect grace windows, timeouts, Origin blocking, token auth, concurrent read deduplication, and audit record delivery (early versions persisted to SQLite, since removed)
 - **Extension engine & unit tests**: Covered all five match modes, site permissions, linear-time regex, safe JSONPath parsing and script rejection, intact array nodes, valid empty values, decoding, key generation, and HTTPS / WSS enforcement
 - **Real browser & Docker integration**:
   - Verified full flow from live `HttpOnly` Cookies → extension policies → WebSocket → HTTP API
   - Verified multi-profile isolation, silent empty results without site grants, `TAP_TOKEN` rotation, >30s MV3 keepalive, and browser restart recovery
-  - Verified Docker non-root execution, read-only root filesystem, healthchecks, and persistent SQLite volume across restarts
+  - Verified Docker non-root execution, read-only root filesystem, and healthchecks (the SQLite volume was removed along with server-side logs)
   - Confirmed zero Cookie values or plaintext credentials in audit DBs, and zero dynamic code execution or remote imports in production JS
 - **Release packaging**: Cross-compiled macOS / Linux / Windows binaries and extension ZIP with verified checksums and third-party notices
 

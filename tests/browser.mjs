@@ -125,7 +125,7 @@ async function browser(label, route, grantLocal = true) {
   await expect(page).toHaveTitle('CookieTap')
   await expect(page.getByRole('heading', { name: '策略', exact: true })).toBeVisible()
   expect((await snapshot(page)).settings.alias).toMatch(/^(Chrome|Chromium|Edge) \d+(?:\.\d+)+$/)
-  await expect(page.getByRole('button', { name: /^(暂停|继续)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await configure(page, token, label)
   for (let i = 0; i < 2; i++) {
     const before = (await snapshot(page)).status.lastConnected
@@ -264,7 +264,7 @@ try {
   await diagnosticPopup.setViewportSize({ width: 380, height: 620 })
   await diagnosticPopup.goto(`chrome-extension://${a.id}/popup.html`)
   await expect(diagnosticPopup.getByRole('alert')).toContainText('TAP_TOKEN 错误或已失效')
-  await expect(diagnosticPopup.getByRole('button', { name: /^(暂停|继续)$/ })).toHaveCount(0)
+  await expect(diagnosticPopup.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   await a.page.screenshot({
     path: join(screenshots, 'auth-error.png'),
     fullPage: true,
@@ -1018,8 +1018,8 @@ try {
   await start()
   await waitState(a.page, 'auth_error')
   await waitState(b.page, 'auth_error')
-  await expect(a.page.getByRole('button', { name: /^(暂停|继续)$/ })).toHaveCount(0)
-  await expect(popup.getByRole('button', { name: /^(暂停|继续)$/ })).toHaveCount(0)
+  await expect(a.page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
+  await expect(popup.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
   expect((await pull(jsonKey.secret)).status).toBe(401)
   expect((await pull(otherKey.secret)).status).toBe(401)
   await configure(a.page, token, '工作 Chrome')

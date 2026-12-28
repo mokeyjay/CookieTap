@@ -56,8 +56,13 @@ let lastStatus: RuntimeStatus | undefined
 let announceConnecting = true
 const status = async (value: RuntimeStatus) => {
   if (value.state === 'connecting') {
-    // 自动重试期间保留原有提示，避免页面在“离线”与“连接中”之间反复闪动。
-    if (!announceConnecting && lastStatus && ['offline', 'error'].includes(lastStatus.state)) return
+    // 自动重试期间保留原有提示，避免页面与图标在错误和“连接中”之间反复闪动。
+    if (
+      !announceConnecting &&
+      lastStatus &&
+      ['offline', 'error', 'auth_error'].includes(lastStatus.state)
+    )
+      return
   } else announceConnecting = false
   if (JSON.stringify(value) === JSON.stringify(lastStatus)) return
   lastStatus = value
@@ -533,13 +538,17 @@ async function pull(
       snapshot.policies.filter((p) => ids.includes(p.id)),
     )
     // 读取期间密钥可能到期，交付结果前复核状态。
-    if (
-      started !== epoch ||
-      ws !== socket ||
-      !key.enabled ||
-      (key.expiresAt && key.expiresAt <= Date.now())
-    ) {
+    if (key.expiresAt && key.expiresAt <= Date.now()) {
       error('INVALID_KEY')
+      return
+    }
+    if (started !== epoch || ws !== socket) {
+      // 旧结果一律丢弃；按最新状态说明原因，策略修改后可直接重试。
+      const latest = await state()
+      const valid = activeKeys(latest.keys).some(
+        (item) => item.id === key.id && item.secret === key.secret,
+      )
+      error(latest.settings.paused ? 'BROWSER_PAUSED' : valid ? 'BROWSER_CHANGED' : 'INVALID_KEY')
       return
     }
     send({ type: 'pull.res', reqId: message.reqId, results, policies: statuses }, socket)

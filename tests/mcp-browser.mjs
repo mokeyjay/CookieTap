@@ -471,7 +471,10 @@ try {
   const replacement = JSON.parse(await readFile(join(stateDir, `relay-${port}.json`), 'utf8'))
   relayPID = replacement.pid
   assert.notEqual(replacement.pid, descriptor.pid)
-  assert.equal((await second.tool('pull_cookies')).structuredContent.results[0].value, changedValue)
+  // 上面的重连可能在首次显示在线后才替换连接，与之重叠的读取会被安全拒绝。
+  await expect
+    .poll(async () => (await second.tool('pull_cookies')).structuredContent?.results?.[0]?.value)
+    .toBe(changedValue)
   const audit = await rpc('audit', { params: { limit: 200 } })
   assert.ok(audit.logs.some((row) => row.operation === 'set' && row.status === 'ok'))
   assert.equal(JSON.stringify(audit).includes(changedValue), false)

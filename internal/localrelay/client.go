@@ -17,6 +17,9 @@ import (
 	cookietap "github.com/mokeyjay/CookieTap"
 )
 
+// ErrOtherVersion 表示其他版本的中继仍被使用；旧会话关闭后会自动恢复，无需重启 MCP。
+var ErrOtherVersion = errors.New("本机正在运行其他版本的 CookieTap MCP，请关闭旧 MCP 客户端后重试")
+
 type Client struct {
 	cfg     Config
 	key     string
@@ -85,6 +88,30 @@ func (c *Client) renew(ctx context.Context, control descriptor, release bool) bo
 	return response.StatusCode == http.StatusNoContent
 }
 
+// status 返回控制端点的状态码，无法连接时为 0。
+func (c *Client) status(ctx context.Context, control descriptor, path, method string) int {
+	response, err := c.request(ctx, control, path, method, control.Token, nil)
+	if err != nil {
+		return 0
+	}
+	response.Body.Close()
+	return response.StatusCode
+}
+
+// awaitExit 等待已同意退出的旧中继释放端口，否则新中继会因端口占用启动失败。
+func (c *Client) awaitExit(ctx context.Context, control descriptor) error {
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for c.status(ctx, control, "/local/identity", http.MethodGet) == http.StatusOK {
+		select {
+		case <-ctx.Done():
+			return ErrOtherVersion
+		case <-ticker.C:
+		}
+	}
+	return nil
+}
+
 // Ensure 在每次调用及后台心跳时确认租约，中继崩溃后可由任意存活客户端重新拉起。
 func (c *Client) Ensure(ctx context.Context) error {
 	c.mu.Lock()
@@ -93,11 +120,12 @@ func (c *Client) Ensure(ctx context.Context) error {
 	defer cancel()
 	if control, ok := c.readControl(); ok {
 		if control.Version != cookietap.Version {
-			response, err := c.request(ctx, control, "/local/identity", http.MethodGet, control.Token, nil)
-			if err == nil {
-				response.Body.Close()
-				if response.StatusCode == http.StatusOK {
-					return errors.New("本机正在运行其他版本的 CookieTap MCP，请关闭旧 MCP 客户端后重试")
+			if c.status(ctx, control, "/local/identity", http.MethodGet) == http.StatusOK {
+				if c.status(ctx, control, "/local/retire", http.MethodPost) != http.StatusNoContent {
+					return ErrOtherVersion
+				}
+				if err := c.awaitExit(ctx, control); err != nil {
+					return err
 				}
 			}
 		} else if c.renew(ctx, control, false) {

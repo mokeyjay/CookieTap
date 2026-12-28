@@ -166,7 +166,7 @@ See [API reference · POST /api/v1/set](api.md#post-apiv1set) for full fields an
 
 | Control | What it does |
 | --- | --- |
-| **Pause / Resume** | Blocks all reads and writes for every key in this browser while keeping logs viewable; persists across restarts. Shown only while connected |
+| **Pause / Resume** | Blocks all reads and writes for every key in this browser while keeping logs viewable; persists across restarts. Also available while disconnected, for example to pause before starting an Agent |
 | **Logs** | Lists reads and writes for this browser, filterable by key name, status, and time range (start inclusive, end exclusive), and shows whether each call came through Local MCP or a remote service. Logs are stored in the extension, so they stay viewable after switching connection modes or when no relay is running. Up to 1000 entries are kept by default (adjust in **Settings → Maximum log entries**); the oldest entries are deleted first. Never stores Cookie values or plaintext keys |
 | **Settings** | Switch connection mode, port / server URL, browser alias, and language (Simplified Chinese / English updates live without reconnecting) |
 | **About** | Shows version, connection & access status, endpoint, policy/key counts, and last connected time |
@@ -182,9 +182,10 @@ See [API reference · POST /api/v1/set](api.md#post-apiv1set) for full fields an
 | Cannot connect / incompatible server | Verify URL, port, and server status; `/healthz` should identify `CookieTap` |
 | Empty results (no matches) | Check that the Cookie exists, the site is authorized, leading dots in domains, case sensitivity, JSONPath, and decoding |
 | `INVALID_KEY` | Verify the full key, enabled toggle, and expiry; wait a few seconds after a server restart for re-registration |
+| `BROWSER_CHANGED` | A policy, key, or connection changed mid-read. Just request again; the key is still valid |
 | `BROWSER_PAUSED` | Click **Resume** in the browser tied to that key |
 | Manually loaded extension not updating | Click **Reload** on your browser's extensions page |
 | Webpage `fetch` rejected | HTTP APIs are for scripts and Agents only and reject browser requests carrying an `Origin` header |
 
 > [!NOTE]
-> CookieTap works with your normal browsing profile's default Cookie store only. Incognito windows, CHIPS partitioned Cookies, config import/export, cloud sync, and LocalStorage / SessionStorage are outside the current scope. To compile the extension or server yourself, see [Build from source](build-from-source.md).
+> CookieTap works with your normal browsing profile's default Cookie store only. CHIPS partitioned Cookies can be read but not written. Incognito windows, config import/export, cloud sync, and LocalStorage / SessionStorage are outside the current scope. To compile the extension or server yourself, see [Build from source](build-from-source.md).

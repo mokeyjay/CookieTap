@@ -14,10 +14,10 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 
 ### Model & Semantics
 - **Profile-level isolation**: One browser profile equals one independent browser instance; each access key belongs to one browser and binds one or more policies
-- **Literal metadata matching**: Domain, path, and name match the Cookie's literal fields (domains ignore case without stripping leading dots or guessing site applicability)
+- **Literal metadata matching**: Domain, path, and name match the Cookie's literal fields (domains ignore case; the site and single-domain modes ignore leading dots, other modes match literally, and site applicability is never guessed)
 - **Consistent response shape**: Reads always return browser info plus a `results` list; extracted array nodes stay inside one entry rather than flattening, and raw JSON-like Cookies stay plain strings
 - **Read-only by default**: Writes require explicit opt-in per policy, accept one raw Cookie at a time, never reverse-edit JSONPath nodes, never delete or batch-write, and never auto-retry
-- **Intentionally out of scope**: Incognito profiles, partitioned Cookies, LocalStorage / SessionStorage, and config import/export have no half-finished entries
+- **Intentionally out of scope**: Incognito profiles, writing partitioned Cookies, LocalStorage / SessionStorage, and config import/export have no half-finished entries
 
 ### Security & Resource Limits
 - **Safe regex & JSONPath**: Regular expressions use a linear-time engine to prevent backtracking stalls; JSONPath uses a local parser with zero JavaScript evaluation
@@ -32,7 +32,7 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 
 ### 2026-11-29 · UI, Permissions & Ergonomics
 - **Clean light UI**: Management dashboard and popup use a consistent neutral light theme without promotional clutter; all functional icons come from `lucide-react`
-- **Sidebar & quick pause**: Collapsed sidebar hides labels cleanly while keeping the version visible; header and popup share a prominent **Pause / Resume** control (visible only when connected), and saving settings preserves pause state
+- **Sidebar & quick pause**: Collapsed sidebar hides labels cleanly while keeping the version visible; header and popup share a prominent **Pause / Resume** control, and saving settings preserves pause state
 - **Basic / Advanced tabs & masked previews**: Policy forms split basic and advanced options while keeping form state across tabs; **Test** masks values in the background (first and last 5 chars, fully masked if 10 or fewer) before sending to the UI
 - **Optional permissions & auto-inferred origins**: Full domains auto-populate allowed origins and stay in sync unless edited manually; the manifest declares wildcard optional host permissions so auto-generated `*://host/*` requests work while still prompting per site
 - **Human-readable key names in logs**: Logs snapshot key names at request time so history stays readable after renaming or deletion, without displaying raw key hashes
@@ -65,3 +65,10 @@ A concise record of key design trade-offs made while building CookieTap. Older d
 - **Partitioned Cookies**: Reads include CHIPS Cookies, marked by `partitionKey`; writes still target ordinary Cookies only
 - **Redesigned interface**: The neutral theme now uses the logo’s blue as its accent (still light only). Policies and keys are now lists instead of tables, with a one-line description of the site scope and Cookies
 - **Self-explanatory form**: A ? icon next to the title explains what a policy does, each match mode describes itself as you type, and a side panel sums up what the Agent will be able to access. A warning appears when no name is set and all Cookies would be returned
+
+### 2026-12-28 · Status hints and smoother upgrades
+- **Icon shows problems**: Replaced the toolbar text badge; the icon's blue dot turns red when something needs attention. Waiting for an Agent and key mismatch in local mode stay blue, since the Agent may simply be using another browser
+- **Pause anytime**: Pause / Resume no longer depends on the connection, so access can be closed before starting an Agent (replaces the connected-only behavior from 2026-11-29)
+- **Old relay steps aside**: A newer MCP asks an idle relay of another version to exit at once; if old sessions still use it, the new MCP stays running and takes over once they close
+- **More accurate errors**: Editing a policy mid-read returns the retryable `BROWSER_CHANGED` instead of `INVALID_KEY`; a JSONPath limit in one policy no longer fails the key's other policies
+- **Health checks ignore the Host list**: `/healthz` always accepts loopback Hosts, so a custom `TAP_ALLOWED_HOSTS` does not break container probes

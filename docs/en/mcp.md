@@ -97,7 +97,7 @@ Read results use the same `browser` + `results` structure as the HTTP API (retur
 - **One shared local relay**: Multiple Agents share a single local relay (listening on `127.0.0.1:17877` by default). Closing the first Agent doesn't drop other active sessions, and if the relay ever crashes, a running session restarts it automatically on the next call.
 - **Mutual key verification**: The extension and local relay mutually verify possession of your access key without sending the plaintext key over the wire. Every read/write request is individually signed for its target key, so a low-privilege key cannot impersonate another key.
 - **Automatic idle exit**: Once all MCP sessions close normally, the relay shuts down automatically after 30 seconds of idle time — no permanent background daemon left behind.
-- **Version isolation**: Before upgrading, close all active MCP sessions and let the old relay exit first.
+- **Version isolation**: Different versions never share a relay. An idle old relay steps aside automatically; if old Agent sessions still use it, the new version takes over once they close.
 
 > [!NOTE]
 > Your Agent host stores `COOKIETAP_KEY` in its MCP config. The relay holds it in memory only while active and never writes keys or Cookie values to disk or audit logs. Keep in mind that Cookies returned to an Agent may enter model context and conversation history — manage retention in your Agent host. See [Privacy](privacy.md).
@@ -106,7 +106,7 @@ Read results use the same `browser` + `results` structure as the HTTP API (retur
 
 ## Upgrading
 
-1. Close all Agents using CookieTap and wait for the local relay to exit (30 seconds by default)
+1. Close all Agents using CookieTap
 2. Upgrade and verify the version:
 
 ```sh
@@ -140,7 +140,7 @@ The default config directory depends on your OS: `~/Library/Application Support`
 | Stuck on "Waiting for Agent" | Check that CookieTap MCP is enabled in your host, the command path is valid, and there are no startup errors; then click **Reconnect** |
 | "MCP key mismatch" or `INVALID_KEY` | Confirm the key belongs to this browser profile, is enabled, unexpired, and bound to a policy; right after the Agent starts, calls wait up to 15 seconds for the extension, so if it still fails check that the browser is open |
 | Port already in use | Change both `COOKIETAP_RELAY_PORT` and the extension's **Local relay port** |
-| Another version is running | Close all old Agent sessions and wait for the previous relay to exit |
+| Another version is running | Close all old Agent sessions; the new version takes over automatically without reloading MCP. When upgrading from 0.1.x this can take about 30 seconds |
 | Tool call fails | Check the returned error code — MCP enforces the exact same policy and permission rules as HTTP |
 
 > Prefer building from source? See [Build from source](build-from-source.md).

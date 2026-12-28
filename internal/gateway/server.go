@@ -175,7 +175,10 @@ func ExtensionOrigin(origin string) bool { return extensionOriginPattern.MatchSt
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	encoder := json.NewEncoder(w)
+	// 响应不是 HTML；保留 & < > 原样，避免模型照抄转义后的 Cookie 值。
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(v)
 }
 func writeError(w http.ResponseWriter, e *APIError) { writeJSON(w, e.HTTP, map[string]any{"error": e}) }
 func validHash(v string) bool {
@@ -475,11 +478,14 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 func (s *Server) acquire(r *http.Request, hash string, entry *route) (*route, *client, Browser, *APIError) {
 	for {
 		c, info, e := s.ready(r.Context(), hash, entry)
-		if e == nil || e.Code != "INVALID_KEY" || s.cfg.VerifyLocalKey == nil {
+		if e == nil || e.Code != "BROWSER_CHANGED" || s.cfg.VerifyLocalKey == nil {
 			return entry, c, info, e
 		}
 		_, next, err := s.lookup(strings.TrimPrefix(strings.Join(strings.Fields(r.Header.Get("Authorization")), " "), "Bearer "))
-		if err != nil || next.BrowserID != entry.BrowserID {
+		if err != nil {
+			return entry, c, info, err
+		}
+		if next.BrowserID != entry.BrowserID {
 			return entry, c, info, e
 		}
 		before, after := entry.Key, next.Key
@@ -509,8 +515,8 @@ func (s *Server) ready(ctx context.Context, hash string, entry *route) (*client,
 			remaining = time.Until(b.Disconnected.Add(s.cfg.Grace))
 		}
 		s.mu.RUnlock()
-		if current != entry || entry.Key.ExpiresAt > 0 && entry.Key.ExpiresAt <= time.Now().UnixMilli() {
-			return nil, info, problem(401, "INVALID_KEY", "密钥已被撤销或已过期")
+		if e := routeProblem(current, entry); e != nil {
+			return nil, info, e
 		}
 		if paused {
 			return nil, info, problem(503, "BROWSER_PAUSED", "浏览器已暂停")
@@ -639,9 +645,20 @@ func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, response)
 	}
 }
-func (s *Server) currentLocked(hash string, entry *route, c *client, epoch uint64) *APIError {
-	if s.keys[hash] != entry || entry.Key.ExpiresAt > 0 && entry.Key.ExpiresAt <= time.Now().UnixMilli() {
+
+// routeProblem 区分密钥失效与授权内容变化：后者只需重新请求，不能让调用方误以为密钥已失效。
+func routeProblem(current, entry *route) *APIError {
+	if current == nil || entry.Key.ExpiresAt > 0 && entry.Key.ExpiresAt <= time.Now().UnixMilli() {
 		return problem(401, "INVALID_KEY", "密钥已被撤销或已过期")
+	}
+	if current != entry {
+		return problem(503, "BROWSER_CHANGED", "密钥或策略刚刚修改，请重新请求")
+	}
+	return nil
+}
+func (s *Server) currentLocked(hash string, entry *route, c *client, epoch uint64) *APIError {
+	if e := routeProblem(s.keys[hash], entry); e != nil {
+		return e
 	}
 	b := s.browsers[entry.BrowserID]
 	if b.Paused {
@@ -696,6 +713,8 @@ func (s *Server) exchange(hash string, entry *route, c *client, info Browser, po
 					return nil, problem(401, "INVALID_KEY", "扩展已撤销该密钥")
 				case "BROWSER_PAUSED":
 					return nil, problem(503, "BROWSER_PAUSED", "浏览器已暂停")
+				case "BROWSER_CHANGED":
+					return nil, problem(503, "BROWSER_CHANGED", "浏览器读取状态已改变，请重新请求")
 				case "RESULT_LIMIT":
 					return nil, problem(502, "RESULT_LIMIT", "结果超过 1000 条或 1 MB 上限，请用 policy 参数只读取一条策略，或缩小策略范围")
 				default:

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -64,7 +65,10 @@ func hostGuard(allowed map[string]bool, next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !allowed[normalizeHost(r.Host)] {
+		host := normalizeHost(r.Host)
+		// 健康检查不含敏感数据，始终接受回环 Host：自定义域名列表不应让容器探活失败。
+		probe := r.Method == http.MethodGet && r.URL.Path == "/healthz" && slices.Contains(loopbackHosts, host)
+		if !allowed[host] && !probe {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{

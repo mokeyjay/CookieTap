@@ -56,7 +56,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err = client.Ensure(ctx); err != nil {
+	if err = client.Ensure(ctx); errors.Is(err, localrelay.ErrOtherVersion) {
+		// 旧会话关闭后心跳会自动接管；此时退出只会迫使用户手动重载 MCP。
+		fmt.Fprintln(os.Stderr, err)
+	} else if err != nil {
 		return err
 	}
 	defer client.Close()

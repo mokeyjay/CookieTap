@@ -167,6 +167,27 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if r.URL.Path == "/local/retire" {
+		if r.Header.Get("Origin") != "" || r.Method != http.MethodPost ||
+			subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+s.control.Token)) != 1 {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		// 升级后由新版客户端请求空闲的旧中继提前退出；仍有会话使用时拒绝。
+		s.mu.Lock()
+		now := time.Now()
+		for _, value := range s.leases {
+			if now.Before(value.expires) {
+				s.mu.Unlock()
+				http.Error(w, "Relay in use", http.StatusConflict)
+				return
+			}
+		}
+		s.closing = true
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.URL.Path == "/local/identity" {
 		if r.Header.Get("Origin") != "" || r.Method != http.MethodGet ||
 			subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+s.control.Token)) != 1 {
@@ -258,7 +279,7 @@ func Run(ctx context.Context, cfg Config) error {
 					s.idleAt = now
 				}
 			}
-			idle := len(s.leases) == 0 && now.Sub(s.idleAt) >= cfg.IdleTimeout
+			idle := s.closing || len(s.leases) == 0 && now.Sub(s.idleAt) >= cfg.IdleTimeout
 			if idle {
 				s.closing = true
 			}

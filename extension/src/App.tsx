@@ -336,7 +336,6 @@ export function App() {
         {error && <Button onClick={() => void reload()}>{t('重新加载')}</Button>}
       </div>
     )
-  const connected = data.status.state === 'online'
   return (
     <SidebarProvider>
       <Navigation
@@ -355,17 +354,16 @@ export function App() {
           </span>
           <ConnectionPill status={data.status} />
           {data.settings.paused && <StatusPill tone="warn">{t('已暂停')}</StatusPill>}
-          {connected && (
-            <ReadingButton
-              paused={data.settings.paused}
-              disabled={busy}
-              compactOnMobile
-              className="ml-auto"
-              onChange={(paused) =>
-                void run(() => rpc('pause', { paused }), paused ? t('已暂停') : t('已恢复'))
-              }
-            />
-          )}
+          {/* 未连接时也能暂停或恢复，便于在启动 Agent 前先关闭访问。 */}
+          <ReadingButton
+            paused={data.settings.paused}
+            disabled={busy}
+            compactOnMobile
+            className="ml-auto"
+            onChange={(paused) =>
+              void run(() => rpc('pause', { paused }), paused ? t('已暂停') : t('已恢复'))
+            }
+          />
         </header>
         <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-4 sm:p-6 lg:px-10 lg:py-9">
           <div className="flex items-center justify-between gap-4">

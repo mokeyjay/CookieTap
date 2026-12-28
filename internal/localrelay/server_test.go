@@ -333,3 +333,25 @@ func TestReconnectDuringCallIsNotReportedAsRevoked(t *testing.T) {
 		t.Fatal("重连不应被误报为密钥撤销", code)
 	}
 }
+
+func TestRetireOnlyWhenIdle(t *testing.T) {
+	s, ts := fixture(t)
+	client := &Client{http: ts.Client(), id: randomSecret(), key: testKey}
+	retire := func(control descriptor) int {
+		return client.status(context.Background(), control, "/local/retire", http.MethodPost)
+	}
+	if code := retire(descriptor{Address: s.control.Address, Token: "wrong"}); code != http.StatusUnauthorized {
+		t.Fatal("退出请求必须携带控制凭证", code)
+	}
+	client.renew(context.Background(), s.control, false)
+	if code := retire(s.control); code != http.StatusConflict || s.closing {
+		t.Fatal("仍有会话使用时不能退出", code)
+	}
+	client.renew(context.Background(), s.control, true)
+	if code := retire(s.control); code != http.StatusNoContent || !s.closing {
+		t.Fatal("空闲中继应同意退出", code)
+	}
+	if client.renew(context.Background(), s.control, false) {
+		t.Fatal("同意退出后不能再接受新会话")
+	}
+}
