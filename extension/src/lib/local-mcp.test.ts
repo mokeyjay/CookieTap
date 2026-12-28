@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { activeKeys, connectionAddress, connectionMode, localProof, mcpConfig } from './local-mcp'
-import type { AccessKey, Settings } from './types'
+import {
+  activeKeys,
+  connectionAddress,
+  connectionMode,
+  KEY_MISMATCH,
+  localProof,
+  mcpConfig,
+  needsAttention,
+  WAITING_FOR_AGENT,
+} from './local-mcp'
+import type { AccessKey, RuntimeStatus, Settings } from './types'
 
 describe('本地 MCP', () => {
   const original: Settings = { serverUrl: '', token: '', browserId: 'a', alias: 'a', paused: false }
@@ -13,6 +22,21 @@ describe('本地 MCP', () => {
     expect(connectionAddress({ ...remote, connectionMode: 'local', localPort: 18888 })).toBe(
       'http://127.0.0.1:18888',
     )
+  })
+  it('图标红点只在需要用户处理时显示', () => {
+    const check = (state: RuntimeStatus['state'], local: boolean, message = '') =>
+      needsAttention({ state, message, registered: 0 }, local)
+    expect(check('offline', true, WAITING_FOR_AGENT)).toBe(false)
+    expect(check('offline', true, '连接已断开，正在重试…')).toBe(false)
+    expect(check('offline', true, KEY_MISMATCH)).toBe(true)
+    expect(check('offline', false)).toBe(true)
+    for (const local of [true, false]) {
+      expect(check('online', local)).toBe(false)
+      expect(check('connecting', local)).toBe(false)
+      expect(check('error', local)).toBe(true)
+    }
+    expect(check('auth_error', false)).toBe(true)
+    expect(check('unconfigured', false)).toBe(true)
   })
   it('MCP 配置把 key 放入宿主环境，并保留自定义端口', () => {
     const config = JSON.parse(mcpConfig('ct-test', 18888)).mcpServers['cookie-tap']

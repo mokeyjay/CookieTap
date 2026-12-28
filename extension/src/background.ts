@@ -12,6 +12,7 @@ import {
   KEY_MISMATCH,
   localProof,
   localRequestProof,
+  needsAttention,
   WAITING_FOR_AGENT,
 } from './lib/local-mcp'
 import {
@@ -43,6 +44,7 @@ let retry = 1000
 const LOCAL_RETRY_LIMIT = 5000
 const SERVER_RETRY_LIMIT = 30000
 let retryLimit = LOCAL_RETRY_LIMIT
+let localMode = true
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let heartbeat: ReturnType<typeof setInterval> | undefined
 let currentSync = Promise.resolve()
@@ -60,10 +62,10 @@ const status = async (value: RuntimeStatus) => {
   if (JSON.stringify(value) === JSON.stringify(lastStatus)) return
   lastStatus = value
   await chrome.storage.session.set({ status: value })
-  await chrome.action.setBadgeText({
-    text: value.state === 'online' ? '' : value.state === 'auth_error' ? '!' : '·',
+  const suffix = needsAttention(value, localMode) ? '-alert' : ''
+  await chrome.action.setIcon({
+    path: { 16: `/icon16${suffix}.png`, 32: `/icon32${suffix}.png` },
   })
-  await chrome.action.setBadgeBackgroundColor({ color: '#42623a' })
 }
 function send(message: unknown, socket = ws) {
   if (socket?.readyState !== WebSocket.OPEN) throw new Error('尚未连接服务端')
@@ -149,6 +151,7 @@ async function sync() {
   const snapshot = await state()
   const config = snapshot.settings
   const local = connectionMode(config) === 'local'
+  localMode = local
   retryLimit = local ? LOCAL_RETRY_LIMIT : SERVER_RETRY_LIMIT
   const address = connectionAddress(config)
   const next = [local, address, config.token, config.browserId, config.alias].join('\n')

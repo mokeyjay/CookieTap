@@ -27,6 +27,8 @@ for (const file of [
   'options.html',
   'popup.html',
   'logo.png',
+  'icon16-alert.png',
+  'icon32-alert.png',
   ...Object.values(manifest.icons),
 ])
   assert((await stat(join(folder, file))).isFile())

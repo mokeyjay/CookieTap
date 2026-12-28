@@ -1,4 +1,4 @@
-import type { AccessKey, Settings } from './types'
+import type { AccessKey, RuntimeStatus, Settings } from './types'
 
 export const WAITING_FOR_AGENT = '等待 Agent 启动 CookieTap MCP'
 export const KEY_MISMATCH = 'MCP 密钥未匹配，请确认 Agent 配置了本浏览器中已启用的密钥'
@@ -6,6 +6,12 @@ export const DEFAULT_RELAY_PORT = 17877
 
 export function connectionMode(config: Settings): 'local' | 'server' {
   return config.connectionMode ?? (config.serverUrl && config.token ? 'server' : 'local')
+}
+
+/** 是否需要用户处理，决定工具栏图标是否显示红点。本地中继随 Agent 启停，断开属于正常待机。 */
+export function needsAttention(status: RuntimeStatus, local: boolean): boolean {
+  if (status.state === 'offline') return !local || status.message === KEY_MISMATCH
+  return ['unconfigured', 'auth_error', 'error'].includes(status.state)
 }
 
 export function connectionAddress(config: Settings): string {
